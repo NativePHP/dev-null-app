@@ -20,21 +20,33 @@ function foundPerson(string $username, array $overrides = []): array
 }
 
 /**
- * Answers people searches with $people and commit searches with $commits. Anything else, such as the Log behind
- * the search button, gets an empty page.
+ * An organization as devnull's profile search sends it, which has no id of its own.
+ *
+ * @param  array<string, mixed>  $overrides
+ * @return array<string, mixed>
+ */
+function foundOrganization(string $handle, array $overrides = []): array
+{
+    return ['handle' => $handle, 'name' => ucfirst($handle), 'avatar_url' => null, 'bio' => null, 'html_url' => "http://devnull.test/@{$handle}", 'lane' => null, 'is_followed' => false, ...$overrides];
+}
+
+/**
+ * Answers profile searches with $people and $organizations, and commit searches with $commits. Anything else, such as
+ * the Log behind the search button, gets an empty page.
  *
  * @param  list<array<string, mixed>>  $people
  * @param  list<array<string, mixed>>  $commits
  * @param  array<string, array{0: mixed, 1?: int}>  $writes
+ * @param  list<array<string, mixed>>  $organizations
  */
-function serveSearch(array $people = [], array $commits = [], array $writes = []): void
+function serveSearch(array $people = [], array $commits = [], array $writes = [], array $organizations = []): void
 {
-    serveApi(function (Request $request) use ($people, $commits, $writes) {
+    serveApi(function (Request $request) use ($people, $commits, $writes, $organizations) {
         $route = $request->method().' '.parse_url($request->url(), PHP_URL_PATH);
 
         return match (true) {
             isset($writes[$route]) => Http::response($writes[$route][0], $writes[$route][1] ?? 200),
-            $route === 'GET /api/v1/search/users' => Http::response(['data' => $people]),
+            $route === 'GET /api/v1/search/profiles' => Http::response(['users' => $people, 'organizations' => $organizations]),
             $route === 'GET /api/v1/search/commits' => Http::response(['data' => $commits]),
             default => Http::response(pageJson([])),
         };
@@ -42,7 +54,7 @@ function serveSearch(array $people = [], array $commits = [], array $writes = []
 }
 
 /**
- * The q each search of $kind ("users" or "commits") was sent with, in order.
+ * The q each search of $kind ("profiles" or "commits") was sent with, in order.
  *
  * @return list<string>
  */
@@ -110,8 +122,36 @@ it('finds developers, then the commits nearest in meaning, closest first', funct
         ->and(array_map(fn ($commit): string => $commit->id, $screen->instance()->commits))->toBe(['c2', 'c1'])
         ->and(dayMarkers($screen))->toBe([])
         // A handle is found without its @, and commits by what was typed.
-        ->and(searchedFor('users'))->toBe(['ada'])
+        ->and(searchedFor('profiles'))->toBe(['ada'])
         ->and(searchedFor('commits'))->toBe(['@ada']);
+});
+
+it('finds the organizations with a page under the developers, and opens one on the same stack', function () {
+    serveSearch(
+        people: [foundPerson('taylor')],
+        organizations: [foundOrganization('laravel', ['bio' => 'The PHP framework for web artisans.'])],
+    );
+
+    $screen = Native::visit('/log/search')
+        ->set('query', 'la')
+        ->assertSee('Organizations')
+        ->assertSee('Laravel')
+        ->assertSee('@laravel')
+        ->assertSee('The PHP framework for web artisans.');
+
+    expect(childRefs($screen, 'search-results'))->toBe(['developers-heading', 'person-taylor', 'organizations-heading', 'organization-laravel'])
+        ->and(rendersRef($screen, 'follow-laravel'))->toBeFalse();
+
+    $screen->tap('organization-laravel')->assertNavigatedTo('/log/organizations/laravel');
+});
+
+it('says nothing matches only when no developer or organization does', function () {
+    serveSearch(organizations: [foundOrganization('laravel')]);
+
+    Native::visit('/log/search')
+        ->set('query', 'la')
+        ->assertSee('Laravel')
+        ->assertDontSee("fatal: nothing matches 'la'");
 });
 
 it('searches commits for a tapped hashtag straight away, without taking focus', function () {
@@ -142,7 +182,7 @@ it('only finds developers for a term too short to search commits by', function (
         ->assertSee("fatal: nothing matches 'zz'")
         ->assertDontSee('Most relevant commits');
 
-    expect(searchedFor('users'))->toBe(['zz'])
+    expect(searchedFor('profiles'))->toBe(['zz'])
         ->and(searchedFor('commits'))->toBe([]);
 });
 
@@ -161,7 +201,7 @@ it('keeps an answer for an earlier term from landing under a newer one', functio
     serveApi(function (Request $request) {
         parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
 
-        return Http::response(['data' => [foundPerson($query['q'])]]);
+        return Http::response(['users' => [foundPerson($query['q'])], 'organizations' => []]);
     });
 
     $screen = Native::visit('/log/search')->set('query', 'ad')->set('query', 'grace');

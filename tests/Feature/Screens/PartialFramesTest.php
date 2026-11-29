@@ -422,7 +422,7 @@ it('keeps Search on the phone in step as each term replaces every row', function
         $found = fn (int $count, string $prefix): array => array_map(fn (int $n): array => commitJson(['id' => "{$prefix}{$n}", 'body' => "{$term} result {$n}"]), range(1, $count));
 
         return match (parse_url($request->url(), PHP_URL_PATH)) {
-            '/api/v1/search/users' => Http::response(['data' => [userJson(['id' => 'id-ada', 'handle' => 'ada', 'name' => 'Ada', 'is_followed' => false, 'follows_you' => false])]]),
+            '/api/v1/search/profiles' => Http::response(['users' => [userJson(['id' => 'id-ada', 'handle' => 'ada', 'name' => 'Ada', 'is_followed' => false, 'follows_you' => false])], 'organizations' => []]),
             // The same commits come back for two terms, in a different order, as a search can find them.
             '/api/v1/search/commits' => Http::response(['data' => str_starts_with($term, 'php') ? $found(8, 'c') : array_reverse($found(8, 'c'))]),
             default => Http::response(pageJson([])),
