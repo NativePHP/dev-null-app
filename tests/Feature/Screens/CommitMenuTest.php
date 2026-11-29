@@ -1,5 +1,6 @@
 <?php
 
+use App\Devnull\Client;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Native\Mobile\Events\Alert\ButtonPressed;
@@ -119,6 +120,41 @@ it('deletes your own commit from your profile', function () {
         ->assertSee('Keep me');
 
     Http::assertSent(fn (Request $request): bool => $request->method() === 'DELETE' && $request->url() === 'http://devnull.test/api/v1/commits/c2');
+});
+
+it('takes a commit you deleted off your profile when it was further down than the first page', function () {
+    $deleted = [];
+
+    serveApi(function (Request $request) use (&$deleted) {
+        $route = $request->method().' '.parse_url($request->url(), PHP_URL_PATH);
+
+        return match (true) {
+            str_starts_with($route, 'DELETE /api/v1/commits/') => tap(Http::response(null, 204), function () use (&$deleted, $route): void {
+                $deleted[] = basename($route);
+            }),
+            $route === 'GET /api/v1/users/local_dev' => Http::response(['data' => userWithCountsJson(commits: 3 - count($deleted)), 'is_following' => false, 'pinned_commit' => null]),
+            $route === 'GET /api/v1/users/local_dev/commits' && str_contains($request->url(), 'cursor=older') => Http::response(pageJson(array_values(array_filter([
+                commitJson(['id' => 'c2', 'body' => 'Delete me here']),
+                commitJson(['id' => 'c1', 'body' => 'Delete me on its page']),
+            ], fn (array $commit): bool => ! in_array($commit['id'], $deleted, true))))),
+            $route === 'GET /api/v1/users/local_dev/commits' => Http::response(pageJson([commitJson(['id' => 'c3', 'body' => 'Keep me'])], 'older')),
+            default => Http::response(currentUserJson()),
+        };
+    });
+
+    $screen = Native::visit('/log/users/local_dev', platform: 'ios')
+        ->call('loadMore')
+        ->assertSee('Delete me here')
+        ->tap('delete-c2')
+        ->emitNative(ButtonPressed::class, ['index' => 1, 'label' => 'Delete', 'id' => 'delete-commit'])
+        ->assertDontSee('Delete me here')
+        ->assertSee('Delete me on its page');
+
+    app(Client::class)->deleteCommit('c1');
+
+    $screen->call('onResume')
+        ->assertDontSee('Delete me on its page')
+        ->assertSee('Keep me');
 });
 
 it('deletes your reply from a commit page, staying on the page', function () {

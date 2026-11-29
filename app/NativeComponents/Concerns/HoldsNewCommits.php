@@ -5,6 +5,7 @@ namespace App\NativeComponents\Concerns;
 use App\Devnull\Data\Commit;
 use App\Devnull\Data\Page;
 use App\Devnull\FreshPage;
+use App\Devnull\ResponseCache;
 
 /**
  * A list of commits that takes fresh first pages without moving under your
@@ -94,13 +95,17 @@ trait HoldsNewCommits
 
     /**
      * Lays a fresh first page over the list. Newer commits wait for the pill
-     * unless $showNewer says you asked for them.
+     * unless $showNewer says you asked for them. Commits deleted on this phone
+     * leave it first, wherever they are in it: the fresh page only knows about
+     * its own, and the rows below it stay.
      *
      * @param  array<string, mixed>  $json
      */
     protected function layFreshCommits(array $json, bool $showNewer = false): void
     {
-        $fresh = FreshPage::over($this->commits, $this->nextCursor, Page::fromArray($json, Commit::fromArray(...)), $this->madeHere);
+        $deleted = array_flip(app(ResponseCache::class)->deletedIds());
+        $shown = array_values(array_filter($this->commits, fn (Commit $commit): bool => ! isset($deleted[$commit->id])));
+        $fresh = FreshPage::over($shown, $this->nextCursor, Page::fromArray($json, Commit::fromArray(...)), $this->madeHere);
 
         $this->commits = $fresh->items;
         $this->nextCursor = $fresh->nextCursor;
