@@ -34,6 +34,14 @@ final readonly class Badge
     }
 
     /**
+     * The picture the web draws in place of the badge's icon: the pastel de nata for Sweet Tooth. Null for the rest.
+     */
+    public function image(): ?string
+    {
+        return $this->icon === 'pastel-de-nata' ? Pasteis::Image : null;
+    }
+
+    /**
      * The web only counts progress on a locked badge that takes more than one step: "(3/10)".
      */
     public function showsProgress(): bool
