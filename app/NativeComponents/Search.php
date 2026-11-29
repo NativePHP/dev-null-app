@@ -5,6 +5,7 @@ namespace App\NativeComponents;
 use App\Devnull\Client;
 use App\Devnull\Data\Commit;
 use App\Devnull\Data\Connection;
+use App\Devnull\Data\User;
 use App\Devnull\RowCache;
 use App\Devnull\Stash;
 use App\Devnull\Timeline;
@@ -21,9 +22,9 @@ use Native\Mobile\Edge\NativeComponent;
 /**
  * The web's search, as its phone header opens it: one field for developers or
  * commits. As you type, the developers whose name or handle matches come
- * first, with Follow beside them, then the commits nearest in meaning to what
- * you typed, closest first. Before you type it offers the web's searches to
- * try.
+ * first, with Follow beside them, then the organizations that have a page on
+ * devnull, then the commits nearest in meaning to what you typed, closest
+ * first. Before you type it offers the web's searches to try.
  *
  * Both are asked for on a background thread, and each answer only lands
  * under the term it was found for. What's showing stays while the next term's
@@ -74,7 +75,14 @@ class Search extends NativeComponent
     public array $people = [];
 
     /**
-     * The term the people were found for, so a slow answer never lands under a newer one.
+     * The organizations found with the people, which open their page as the web's do.
+     *
+     * @var list<User>
+     */
+    public array $organizations = [];
+
+    /**
+     * The term the people and organizations were found for, so a slow answer never lands under a newer one.
      */
     public ?string $peopleFoundFor = null;
 
@@ -181,7 +189,8 @@ class Search extends NativeComponent
     }
 
     /**
-     * Asks devnull for the developers and the commits matching the term. An emptied field shows the searches to try.
+     * Asks devnull for the developers, the organizations and the commits matching the term. An emptied field shows
+     * the searches to try.
      */
     protected function search(): void
     {
@@ -191,6 +200,7 @@ class Search extends NativeComponent
 
         if ($term === '') {
             $this->people = [];
+            $this->organizations = [];
             $this->peopleFoundFor = null;
             $this->commits = [];
             $this->commitsFoundFor = null;
@@ -198,13 +208,15 @@ class Search extends NativeComponent
             return;
         }
 
-        $this->refresh(Client::UserSearchPath, ['q' => ltrim($term, '@')], function (array $json) use ($term): void {
+        $this->refresh(Client::ProfileSearchPath, ['q' => ltrim($term, '@')], function (array $json) use ($term): void {
             if ($this->term() !== $term) {
                 return;
             }
 
-            $people = is_array($json['data'] ?? null) ? $json['data'] : [];
+            $people = is_array($json['users'] ?? null) ? $json['users'] : [];
+            $organizations = is_array($json['organizations'] ?? null) ? $json['organizations'] : [];
             $this->people = array_values(array_map(Connection::fromArray(...), array_filter($people, 'is_array')));
+            $this->organizations = array_values(array_map(fn (array $organization): User => User::fromArray(['type' => 'organization', ...$organization]), array_filter($organizations, 'is_array')));
             $this->peopleFoundFor = $term;
         });
 
@@ -236,7 +248,7 @@ class Search extends NativeComponent
 
     protected function showsContent(): bool
     {
-        return $this->people !== [] || $this->commits !== [];
+        return $this->people !== [] || $this->organizations !== [] || $this->commits !== [];
     }
 
     /**
