@@ -24,7 +24,8 @@ enum ErrorCode: string
     case OwnCommit = 'own_commit';
     case CommitUnavailable = 'commit_unavailable';
     case GitHubSyncFailed = 'github_sync_failed';
-    case GitHubIssueFailed = 'github_issue_failed';
+    case GitHubIssueRefused = 'github_issue_refused';
+    case GitHubIssueUnanswered = 'github_issue_unanswered';
     case PasteisExhausted = 'pasteis_exhausted';
 
     /**
@@ -48,7 +49,7 @@ enum ErrorCode: string
             self::CommitUnavailable => "fatal: this commit isn't available.",
             self::GitHubSyncFailed => 'Could not sync from GitHub. Try again in a minute.',
             self::PasteisExhausted => Pasteis::Exhausted,
-            self::RateLimited, self::OwnCommit, self::GitHubIssueFailed => null,
+            self::RateLimited, self::OwnCommit, self::GitHubIssueRefused, self::GitHubIssueUnanswered => null,
         };
     }
 }
