@@ -1,5 +1,6 @@
 <?php
 
+use App\Devnull\Data\Pasteis;
 use Native\Mobile\Testing\Native;
 use Native\Mobile\Testing\TestableComponent;
 
@@ -114,11 +115,28 @@ it('draws a badge with the web\'s icon for it, not the terminal', function (stri
 
     expect(findNode(nodeByRef($screen, "sheet-badge-{$id}"), fn (array $node): bool => ($node['type'] ?? null) === 'icon')['props']['name'] ?? null)->toBe("custom:{$icon}");
 })->with([
-    'sweet tooth' => ['sweet_tooth', 'cookie'],
     'luddite' => ['luddite', 'bot-off'],
     'shell shocked' => ['shell_shocked', 'bomb'],
     'super-saiyan' => ['super_saiyan', 'dragon-ball'],
+    'whoopsie' => ['whoopsie', 'mushroom-cloud'],
+    'git blame' => ['git_blame', 'git-commit-horizontal'],
 ]);
+
+it('draws sweet tooth with the pastel de nata on the profile and in the sheet, as the web does', function () {
+    $json = achievementsProfileJson();
+    $json['achievements']['badges'][] = ['id' => 'sweet_tooth', 'name' => 'Sweet Tooth', 'description' => '', 'icon' => 'pastel-de-nata', 'unlocked' => true, 'progress' => 1, 'target' => 1];
+
+    fakeApi(['GET /api/v1/users/ada' => [$json], 'GET /api/v1/users/ada/commits' => [pageJson([])]]);
+
+    $pastel = fn (array $node): bool => ($node['type'] ?? null) === 'image' && ($node['props']['src'] ?? null) === Pasteis::Image;
+    $screen = Native::visit('/log/users/ada', platform: 'ios');
+
+    expect(findNode(nodeByRef($screen, 'badge-sweet_tooth'), $pastel))->not->toBeNull();
+
+    $screen->tap('achievements-open');
+
+    expect(findNode(nodeByRef($screen, 'sheet-badge-sweet_tooth'), $pastel))->not->toBeNull();
+});
 
 it('marks the badge it was opened on in the owner\'s lane', function () {
     $screen = adaWithAchievements();

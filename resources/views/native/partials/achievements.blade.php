@@ -37,7 +37,11 @@
             @php($icon = \App\Icons\Lucide::forBadge($badge->icon))
             <native:pressable ref="badge-{{ $badge->id }}" class="flex-shrink" @press="openAchievements('{{ $badge->id }}')" a11y-label="{{ $badge->name }}, {{ $badge->statusLabel() }}. {{ $badge->description }}">
                 <native:row class="px-[10] py-1 gap-[6] items-center rounded-full border border-theme-hairline bg-theme-surface">
-                    <native:icon :ios="$icon->ios()" :android="$icon->android()" :size="14" class="text-theme-ink" />
+                    @if ($badge->image() !== null)
+                        <native:image :src="$badge->image()" :width="14" :height="14" :fit="1" />
+                    @else
+                        <native:icon :ios="$icon->ios()" :android="$icon->android()" :size="14" class="text-theme-ink" />
+                    @endif
                     <native:text font="mono" class="text-xs text-theme-ink flex-shrink" :max-lines="1">{{ $badge->name }}</native:text>
                 </native:row>
             </native:pressable>
