@@ -27,6 +27,11 @@ use Throwable;
  *
  * A commit posted straight to a guild's board knows that guild ($guild), which
  * keeps it out of general logs.
+ *
+ * In the Following log, a commit that's there only because you joined a guild
+ * knows that guild ($joinedGuild), as the web's "because you joined" line does.
+ * devnull sends only its handle, so its name and icon come from the commit's
+ * own guild or the guilds its hashtags name.
  */
 final readonly class Commit
 {
@@ -84,6 +89,7 @@ final readonly class Commit
         public ?ScoreCard $scoreCard = null,
         public ?string $continuationId = null,
         public ?Guild $guild = null,
+        public ?Guild $joinedGuild = null,
     ) {}
 
     /**
@@ -156,7 +162,23 @@ final readonly class Commit
             scoreCard: $scoreCard,
             continuationId: is_string($data['continuation_id'] ?? null) && $data['continuation_id'] !== '' ? $data['continuation_id'] : null,
             guild: $guild,
+            joinedGuild: self::joinedGuild($data['joined_guild'] ?? null, $guilds),
         );
+    }
+
+    /**
+     * The joined guild that brought this commit into Following, named as the
+     * commit names it, or by its hashtag when the commit doesn't.
+     *
+     * @param  array<string, Guild>  $guilds  The commit's guilds, keyed by lowercase handle.
+     */
+    private static function joinedGuild(mixed $handle, array $guilds): ?Guild
+    {
+        if (! is_string($handle) || $handle === '') {
+            return null;
+        }
+
+        return $guilds[mb_strtolower($handle)] ?? Guild::fromArray(['handle' => $handle]);
     }
 
     /**

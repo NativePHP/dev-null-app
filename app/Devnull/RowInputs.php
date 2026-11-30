@@ -51,6 +51,8 @@ final class RowInputs
             'video' => $commit->linkPreview?->embed === null ? null : VideoDetails::card($commit->linkPreview),
             // On a guild's board, its moderator's More pins or unpins it.
             'boardPin' => ($scope['pinsToBoard'] ?? false) ? ($scope['boardPinnedId'] ?? null) === $commit->id : null,
+            // In Following, a commit a joined guild brought there says which.
+            'joinedGuild' => ($scope['showsJoinedGuild'] ?? false) ? $commit->joinedGuild?->handle : null,
             // A poll's Vote button wears your lane colour.
             'colour' => $scope['myColour'] ?? null,
         ];

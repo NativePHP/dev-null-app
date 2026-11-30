@@ -194,3 +194,20 @@ it('names the guild by its hashtag when only the handle came', function () {
         ->and(Commit::fromArray(cardJson())->guild)->toBeNull()
         ->and(Commit::fromArray(cardJson(['guild_handle' => '', 'guild' => ['name' => 'Rust']]))->guild)->toBeNull();
 });
+
+it('knows which joined guild brought a commit into Following, named as the commit names it', function () {
+    $postedIn = Commit::fromArray(cardJson(['guild_handle' => 'rust', 'guild' => ['handle' => 'rust', 'name' => 'Rust', 'emoji' => '🦀'], 'joined_guild' => 'rust']));
+    $tagged = Commit::fromArray(cardJson(['guild_mentions' => [['handle' => 'php', 'name' => 'PHP', 'emoji' => '🐘']], 'joined_guild' => 'PHP']));
+
+    expect($postedIn->joinedGuild?->name)->toBe('Rust')
+        ->and($postedIn->withStar(true)->joinedGuild?->handle)->toBe('rust')
+        ->and($tagged->joinedGuild?->name)->toBe('PHP')
+        ->and($tagged->joinedGuild?->emoji)->toBe('🐘');
+});
+
+it('names a joined guild by its hashtag when the commit says nothing else about it, and knows none without a handle', function () {
+    expect(Commit::fromArray(cardJson(['joined_guild' => 'laravel']))->joinedGuild?->name)->toBe('#laravel')
+        ->and(Commit::fromArray(cardJson())->joinedGuild)->toBeNull()
+        ->and(Commit::fromArray(cardJson(['joined_guild' => null]))->joinedGuild)->toBeNull()
+        ->and(Commit::fromArray(cardJson(['joined_guild' => 5]))->joinedGuild)->toBeNull();
+});
