@@ -365,7 +365,7 @@ it('shows the commit before posting it, then posts it', function () {
 
     $run = app(HighScore::class)->best('0199e5c4-0000-7000-8000-000000000001');
 
-    expect(skiaText(shownResults()))->toContain('i got a new high score on Nata Nu//ers: 1', 'Post to /dev/null');
+    expect(skiaText(shownResults()))->toContain('I got a new high score on Nata Nu//ers: 1', 'Post to /dev/null');
     Http::assertNotSent(fn (Request $request): bool => str_ends_with($request->url(), '/api/v1/commits'));
 
     tapResult($screen, 'post')->assertSet('shared', true);

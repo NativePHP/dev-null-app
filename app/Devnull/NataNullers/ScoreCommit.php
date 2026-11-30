@@ -17,7 +17,7 @@ final class ScoreCommit
 
     public static function body(Run $run): string
     {
-        return "i got a new high score on Nata Nu//ers: {$run->score}\n\n```".self::Fence."\n"
+        return "I got a new high score on Nata Nu//ers: {$run->score}\n\n```".self::Fence."\n"
             .implode('.', ['v1', $run->id, $run->score, $run->endedAt, $run->signature])
             ."\n```";
     }

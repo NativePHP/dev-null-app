@@ -35,7 +35,7 @@ it('draws a shared high score as a card, signed, with its run kept out of the bo
     skipWithoutSkia();
 
     $screen = logWithScore()
-        ->assertSee('i got a new high score on Nata Nu//ers: 1234')
+        ->assertSee('I got a new high score on Nata Nu//ers: 1234')
         ->assertSee('Beat 1,234')
         ->assertSee('Signed by their device');
 
