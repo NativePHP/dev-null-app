@@ -1,4 +1,5 @@
 @use('App\Devnull\Lane')
+@use('App\Devnull\Theme')
 @use('App\Icons\Ios')
 @use('App\Icons\Lucide')
 
@@ -109,6 +110,21 @@
                         @if ($laneError)
                             <native:text ref="lane-error" class="text-sm text-theme-destructive">{{ $laneError }}</native:text>
                         @endif
+                    </native:column>
+                </native:column>
+
+                {{--
+                    The Theme setting. System is first and the default.
+                    A choice changes the app straight away and stays on this phone.
+                --}}
+                <native:column ref="theme" class="w-full pt-10">
+                    @include('native.partials.settings-heading', [
+                        'title' => 'Theme',
+                        'description' => 'System follows your operating system, choosing another option locks the app to that theme.',
+                    ])
+
+                    <native:column class="w-full px-4 pt-4">
+                        <native:button-group ref="theme-choice" :options="array_map(fn (Theme $theme): string => $theme->label(), Theme::cases())" :value="$themeIndex" @change="chooseTheme" a11y-label="Theme" class="w-full" />
                     </native:column>
                 </native:column>
 
