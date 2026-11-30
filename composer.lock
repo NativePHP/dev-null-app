@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "9891cbca9bc7dc4cfc23eca296f9195a",
+    "content-hash": "100a8ed6e611dec8a5bc3aae1baa2cb9",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -2868,16 +2868,16 @@
         },
         {
             "name": "nativephp/mobile",
-            "version": "4.9.0",
+            "version": "dev-main",
             "source": {
                 "type": "git",
                 "url": "https://github.com/NativePHP/mobile-air.git",
-                "reference": "d160d2e70cb77f2dcd5a5f5844051d1548ba84b4"
+                "reference": "5c33ad716edbb8ad4077df30e904417a34b9513a"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/NativePHP/mobile-air/zipball/d160d2e70cb77f2dcd5a5f5844051d1548ba84b4",
-                "reference": "d160d2e70cb77f2dcd5a5f5844051d1548ba84b4",
+                "url": "https://api.github.com/repos/NativePHP/mobile-air/zipball/5c33ad716edbb8ad4077df30e904417a34b9513a",
+                "reference": "5c33ad716edbb8ad4077df30e904417a34b9513a",
                 "shasum": ""
             },
             "require": {
@@ -2917,6 +2917,7 @@
             "suggest": {
                 "ext-zip": "Required by native:install to validate and extract the downloaded Android PHP binary archives"
             },
+            "default-branch": true,
             "type": "library",
             "extra": {
                 "laravel": {
@@ -2959,10 +2960,9 @@
             ],
             "support": {
                 "issues": "https://github.com/NativePHP/mobile-air/issues",
-                "source": "https://github.com/NativePHP/mobile-air/tree/4.9.0"
+                "source": "https://github.com/NativePHP/mobile-air/tree/main"
             },
-            "time": "2026-11-26T22:52:50+00:00",
-            "published-time": "2026-11-26T22:57:37+00:00"
+            "time": "2026-11-27T11:39:07+00:00"
         },
         {
             "name": "nativephp/mobile-browser",
@@ -11846,6 +11846,12 @@
     ],
     "aliases": [
         {
+            "package": "nativephp/mobile",
+            "version": "dev-main",
+            "alias": "4.9.0",
+            "alias_normalized": "4.9.0.0"
+        },
+        {
             "package": "victorycodedev/toastkit",
             "version": "dev-fix/android-toasts-above-sheets",
             "alias": "1.4.0",
@@ -11854,6 +11860,7 @@
     ],
     "minimum-stability": "stable",
     "stability-flags": {
+        "nativephp/mobile": 20,
         "victorycodedev/toastkit": 20
     },
     "prefer-stable": true,
