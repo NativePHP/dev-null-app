@@ -1278,6 +1278,8 @@ class Log extends NativeComponent
             'lastCommit' => $commits[array_key_last($commits) ?? -1] ?? $latestCommits[array_key_last($latestCommits) ?? -1] ?? null,
             'rows' => $rows,
             'whoToFollow' => $showsWhoToFollow ? $this->whoToFollow() : null,
+            // Only Following says which joined guild brought a commit there, as on the web.
+            'showsJoinedGuild' => $log === 'following',
         ];
     }
 

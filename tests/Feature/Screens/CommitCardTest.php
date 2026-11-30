@@ -301,3 +301,31 @@ it('shows the emoji of the guild a commit was posted in when it has no uploaded 
 
     expect(nodeByRef($screen, 'guild-pill-mark-g1')['props']['text'] ?? null)->toBe('🦀');
 });
+
+it('says which joined guild brought a commit into Following, in place of where it was posted, as the web does', function () {
+    $rust = ['handle' => 'rust', 'name' => 'Rust', 'emoji' => '🦀', 'icon_url' => null];
+    $screen = logOf([
+        ['id' => 'g1', 'guild_handle' => 'rust', 'guild' => $rust, 'joined_guild' => 'rust'],
+        ['id' => 't1', 'body' => 'Deleted 80 lines #php', 'guild_mentions' => [['handle' => 'php', 'name' => 'PHP', 'emoji' => '🐘', 'icon_url' => null]], 'joined_guild' => 'php'],
+    ])->assertSee('because you joined');
+
+    expect(nodeByRef($screen, 'joined-guild-pill-g1')['props']['a11y_label'])->toBe('Rust, #rust')
+        ->and(nodeByRef($screen, 'joined-guild-pill-t1')['props']['a11y_label'])->toBe('PHP, #php')
+        ->and(rendersRef($screen, 'guild-badge-g1'))->toBeFalse();
+    $screen->assertDontSee('posted in');
+});
+
+it('opens the joined guild that brought a commit into Following', function () {
+    logOf([['id' => 't1', 'joined_guild' => 'php']])
+        ->tap('joined-guild-pill-t1')
+        ->assertNavigatedTo('/log/guilds/php');
+});
+
+it('says nothing about joined guilds outside Following, as the web does', function () {
+    $screen = logOf([['id' => 'g1', 'guild_handle' => 'rust', 'guild' => ['handle' => 'rust', 'name' => 'Rust', 'emoji' => '🦀', 'icon_url' => null], 'joined_guild' => 'rust']]);
+    $latest = tapLogTab($screen, 'latest');
+    $refs = array_column(findNodes(showingLog($latest), fn (array $node): bool => isset($node['ref'])), 'ref');
+
+    expect($refs)->not->toContain('joined-guild-g1')
+        ->and($refs)->toContain('guild-badge-g1');
+});

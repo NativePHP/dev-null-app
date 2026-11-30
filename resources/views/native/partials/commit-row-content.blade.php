@@ -18,7 +18,8 @@
     one its author carried on that way links to that thread ($showsThread), as the web's "Show thread" does (see
     SelfThread). $repliesBelow says its replies show under the row, so its action row leaves out "› N replies".
 
-    A commit posted straight to a guild's board says so under its header (see guild-badge), except in search.
+    A commit posted straight to a guild's board says so under its header (see guild-badge), except in search. In the
+    Following log ($showsJoinedGuild), a commit a joined guild brought there says that instead (see joined-guild).
 
     A commit you just made that devnull doesn't have yet is staged: dimmed, with the staged chip and no actions, until
     the real one takes its place (see SyncsOutbox).
@@ -84,7 +85,9 @@
         @endif
     </native:row>
 
-    @if ($commit->guild !== null && ! ($hidesGuildBadge ?? false))
+    @if ($commit->joinedGuild !== null && ($showsJoinedGuild ?? false))
+        @include('native.partials.joined-guild')
+    @elseif ($commit->guild !== null && ! ($hidesGuildBadge ?? false))
         @include('native.partials.guild-badge')
     @endif
 
