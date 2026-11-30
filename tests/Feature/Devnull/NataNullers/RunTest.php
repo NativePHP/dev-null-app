@@ -17,7 +17,7 @@ it('round trips a run through a commit body', function () {
     $run = Run::sign(testKey(), 'user-1', 1234, 1760000000);
     $body = ScoreCommit::body($run);
 
-    expect($body)->toStartWith("i got a new high score on Nata Nu//ers: 1234\n\n```nata-nullers\nv1.")
+    expect($body)->toStartWith("I got a new high score on Nata Nu//ers: 1234\n\n```nata-nullers\nv1.")
         ->and(ScoreCommit::parse($body, 'user-1'))->toEqual($run)
         ->and(ScoreCommit::parse($body, 'user-1')->signer())->toBe(testKey()->fingerprint());
 });

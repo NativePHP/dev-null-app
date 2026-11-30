@@ -34,7 +34,7 @@ it('turns a shared high score into a signed card and keeps only its line in the 
     $commit = Commit::fromArray(scoreCommitJson(scoreBody()));
 
     expect($commit->scoreCard)->toEqual(new ScoreCard(1234, signed: true))
-        ->and($commit->plainText())->toBe('i got a new high score on Nata Nu//ers: 1234')
+        ->and($commit->plainText())->toBe('I got a new high score on Nata Nu//ers: 1234')
         ->and(array_filter($commit->content, fn ($block) => $block->isCode()))->toBeEmpty()
         ->and($commit->isFolded())->toBeFalse();
 });
@@ -43,7 +43,7 @@ it('shows a run signed for someone else, or edited, as unsigned', function (stri
     $commit = Commit::fromArray(scoreCommitJson($body, $authorId));
 
     expect($commit->scoreCard->signed)->toBeFalse()
-        ->and($commit->plainText())->toStartWith('i got a new high score');
+        ->and($commit->plainText())->toStartWith('I got a new high score');
 })->with([
     'lifted into another author\'s commit' => fn () => [scoreBody(10, 'u1'), 'u2'],
     'score edited' => fn () => [str_replace('.10.', '.9999.', scoreBody(10)), 'u1'],
