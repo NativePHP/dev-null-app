@@ -14,6 +14,7 @@ use App\Devnull\Hsl;
 use App\Devnull\Lane;
 use App\Devnull\PushPrompt;
 use App\Devnull\ResponseCache;
+use App\Devnull\Theme;
 use App\Devnull\Timezone;
 use App\Devnull\WhoToFollow;
 use App\NativeComponents\Concerns\LeavesDevnull;
@@ -130,6 +131,12 @@ class ThisDevice extends NativeComponent
     public string $timezoneQuery = '';
 
     /**
+     * Which theme option is selected, as its position in Theme::cases().
+     * 0 is System, 1 is Light and 2 is Dark.
+     */
+    public int $themeIndex = 0;
+
+    /**
      * The timezone devnull has for you, and whether your profile shows your local time, as `me/settings` last said.
      * Until it has, the timezone is the one this phone remembers.
      */
@@ -219,6 +226,7 @@ class ThisDevice extends NativeComponent
         }
 
         $this->savedTimezone = $this->chosenTimezone = app(Account::class)->timezone();
+        $this->themeIndex = array_search(app(Account::class)->theme(), Theme::cases(), true);
 
         $this->pushPermission = PushNotifications::checkPermission();
         $this->pushOn = PushPrompt::allowed($this->pushPermission) && PushNotifications::getToken() !== null;
@@ -385,6 +393,25 @@ class ThisDevice extends NativeComponent
     public function setShowsWhoToFollow(bool $shows): void
     {
         app(WhoToFollow::class)->show($this->me()?->id, $shows);
+    }
+
+    /**
+     * Switches the whole app to the theme at this position in Theme::cases(). Light or Dark locks
+     * the app to that theme. System makes it follow the phone's theme again. The phone keeps the
+     * choice after the app restarts. We also remember it, so the Theme section shows it next time.
+     * Any other position is ignored.
+     */
+    public function chooseTheme(int $index): void
+    {
+        $theme = Theme::cases()[$index] ?? null;
+
+        if ($theme === null) {
+            return;
+        }
+
+        $this->themeIndex = $index;
+        app(Account::class)->rememberTheme($theme);
+        System::setAppearance($theme->value);
     }
 
     /**

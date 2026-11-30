@@ -28,6 +28,12 @@ final class Account
     private const string PinWarningKey = 'devnull.pin-warning-dismissed';
 
     /**
+     * This theme is tied to the phone, so changing it doesn't sync to the web.
+     * Logging into another devnull account on the phone also doesn't change it.
+     */
+    private const string ThemeKey = 'devnull.theme';
+
+    /**
      * What's kept while devnull has said you have Remotes off, as against not having said yet.
      */
     private const string RemotesOff = 'off';
@@ -215,6 +221,22 @@ final class Account
     public function rememberSkipsPinWarning(): void
     {
         Cache::forever(self::PinWarningKey, true);
+    }
+
+    /**
+     * The theme you chose for this device. By default it is 'System' so it follows the phone's theme.
+     * If you manually selected something else ('Light' or 'Dark'), it will use that theme instead.
+     */
+    public function theme(): Theme
+    {
+        $kept = Cache::get(self::ThemeKey);
+
+        return (is_string($kept) ? Theme::tryFrom($kept) : null) ?? Theme::System;
+    }
+
+    public function rememberTheme(Theme $theme): void
+    {
+        Cache::forever(self::ThemeKey, $theme->value);
     }
 
     /**
