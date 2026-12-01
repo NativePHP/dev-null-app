@@ -363,6 +363,16 @@ private final class AdaptiveNavigationBar: UINavigationBar {
     }
 }
 
+/// Lets a pushed host's screen be swiped back while its bar is hidden, as
+/// long as there is a screen to go back to.
+private final class AdaptiveBackSwipe: NSObject, UIGestureRecognizerDelegate {
+    weak var navigation: UINavigationController?
+
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        (navigation?.viewControllers.count ?? 0) > 1 && navigation?.transitionCoordinator == nil
+    }
+}
+
 private final class AdaptiveWorkspaceController: UIViewController, UINavigationControllerDelegate {
     private let primary = UINavigationController(navigationBarClass: AdaptiveNavigationBar.self, toolbarClass: nil)
     private let secondary = UINavigationController(navigationBarClass: AdaptiveNavigationBar.self, toolbarClass: nil)
@@ -373,6 +383,9 @@ private final class AdaptiveWorkspaceController: UIViewController, UINavigationC
     private var collapsed: AdaptivePageController?
     /// Whether PHP has been told the last mode applied, so it hears each change once.
     private var reportedWide: Bool?
+    /// The back swipe's delegate while a pushed host is wide, and the one it stood in for.
+    private let backSwipe = AdaptiveBackSwipe()
+    private weak var replacedSwipeDelegate: UIGestureRecognizerDelegate?
     private var appliedFoldGap: CGRect?
     private var latest: NativeUINode?
     private var inherited: EnvironmentValues?
@@ -466,6 +479,7 @@ private final class AdaptiveWorkspaceController: UIViewController, UINavigationC
         }
         reconcile()
         layoutColumns()
+        updateBackSwipe()
         updateBottomBarClearance()
         updateHorizontalInsets()
     }
@@ -1042,11 +1056,36 @@ private final class AdaptiveWorkspaceController: UIViewController, UINavigationC
     /// host goes back as any pushed screen does.
     private func updateBackSwipe() {
         guard let outer = navigationController, outer !== primary, outer !== secondary,
-              outer.viewControllers.count > 1,
               let swipe = outer.interactivePopGestureRecognizer else { return }
-        if wide == true, latest?.children.contains(where: { $0.type == "adaptive_collapsed" }) == true {
+        let feedBar = latest?.children
+            .first(where: { !["adaptive_detail", "adaptive_placeholder", "adaptive_collapsed"].contains($0.type) })?
+            .children.first(where: { $0.type == "adaptive_bar" })
+        let wants = wide == true && feedBar?.props.getBool("back") == true && outer.viewControllers.count > 1
+        if wants {
+            // UIKit and SwiftUI stop the swipe through its delegate while the
+            // screen's bar is hidden, so stand in for that delegate, and set
+            // it again whenever they have put their own back.
+            if swipe.delegate !== backSwipe {
+                if !(swipe.delegate is AdaptiveBackSwipe) { replacedSwipeDelegate = swipe.delegate }
+                backSwipe.navigation = outer
+                swipe.delegate = backSwipe
+            }
             swipe.isEnabled = true
+        } else {
+            restoreBackSwipe()
         }
+    }
+
+    /// Hands the swipe back to the delegate it had before.
+    private func restoreBackSwipe() {
+        guard let swipe = navigationController?.interactivePopGestureRecognizer, swipe.delegate === backSwipe else { return }
+        swipe.delegate = replacedSwipeDelegate
+        replacedSwipeDelegate = nil
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        restoreBackSwipe()
     }
 
     private func send(_ action: String, depth: Int? = nil, extra: [String: Any] = [:]) {
