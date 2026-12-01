@@ -30,6 +30,13 @@
             "self_closing": false
         },
         {
+            "type": "adaptive_collapsed",
+            "element": "Devnull\\AdaptiveLayout\\Elements\\AdaptiveCollapsed",
+            "blade": "Devnull\\AdaptiveLayout\\Components\\AdaptiveCollapsed",
+            "ios_renderer": "AdaptiveDetailRenderer",
+            "self_closing": false
+        },
+        {
             "type": "adaptive_bar",
             "element": "Devnull\\AdaptiveLayout\\Elements\\AdaptiveBar",
             "blade": "Devnull\\AdaptiveLayout\\Components\\AdaptiveBar",

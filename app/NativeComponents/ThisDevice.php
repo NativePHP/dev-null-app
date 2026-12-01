@@ -3,11 +3,13 @@
 namespace App\NativeComponents;
 
 use App\Devnull\Account;
+use App\Devnull\AccountSection;
 use App\Devnull\AppleSignIn;
 use App\Devnull\Client;
 use App\Devnull\Data\CurrentUser;
 use App\Devnull\Data\Remotes;
 use App\Devnull\DeviceKey;
+use App\Devnull\DeviceModel;
 use App\Devnull\Display;
 use App\Devnull\Exceptions\KeychainUnavailable;
 use App\Devnull\Hsl;
@@ -16,6 +18,7 @@ use App\Devnull\PushPrompt;
 use App\Devnull\ResponseCache;
 use App\Devnull\Timezone;
 use App\Devnull\WhoToFollow;
+use App\NativeComponents\Concerns\FollowsAdaptiveHost;
 use App\NativeComponents\Concerns\LeavesDevnull;
 use App\NativeComponents\Concerns\OpensLegalPages;
 use App\NativeComponents\Concerns\RefreshesInBackground;
@@ -27,6 +30,7 @@ use App\NativeComponents\Concerns\WritesInBackground;
 use Carbon\CarbonImmutable;
 use Illuminate\View\View;
 use Native\Mobile\Attributes\On;
+use Native\Mobile\Edge\Layouts\Builders\NavBarOptions;
 use Native\Mobile\Edge\NativeComponent;
 use Native\Mobile\Events\Alert\ButtonPressed;
 use Native\Mobile\Events\PushNotification\TokenGenerated;
@@ -52,9 +56,14 @@ use SensitiveParameter;
  *
  * On iOS it also links an Apple ID to your account, as a second way in on a
  * new phone. The account stays the GitHub one: Apple only signs you into it.
+ *
+ * On a wide iOS window (an iPad, or a phone that is wide in landscape) the sections are grouped into a sidebar, and
+ * the row you pick opens beside it, as iPad Settings lays them out. Safety there opens the muted and blocked lists
+ * themselves. Everywhere else, and always on Android, it stays the one long scroll. The native host says which.
  */
 class ThisDevice extends NativeComponent
 {
+    use FollowsAdaptiveHost;
     use LeavesDevnull;
     use OpensLegalPages;
     use RefreshesInBackground;
@@ -208,8 +217,33 @@ class ThisDevice extends NativeComponent
      */
     public bool $pushOn = false;
 
+    /**
+     * Whether the native host shows two columns. Its own report sets this. An iPad starts wide, as its host nearly
+     * always is, so the first frame isn't the long scroll; the host's first report puts it right if not.
+     */
+    public bool $wide = false;
+
+    /**
+     * The section open beside the sidebar while wide, as an AccountSection value.
+     */
+    public ?string $selectedSection = null;
+
+    /**
+     * Whether you picked the open section from the sidebar. Until you do, the first row stays open, so Account
+     * moves to Profile once your profile loads.
+     */
+    public bool $sectionChosen = false;
+
+    /**
+     * Goes up with each change of the right-hand column's history PHP makes, so the host's reports about an older
+     * one are dropped.
+     */
+    public int $navigationRevision = 0;
+
     public function mount(): void
     {
+        $this->wide = $this->usesHost() && DeviceModel::isIpad();
+
         if (($kept = $this->cached('me')) !== null) {
             $this->showMe($kept);
             $this->appleLinked = CurrentUser::fromArray($kept)->appleLinked;
@@ -482,6 +516,105 @@ class ThisDevice extends NativeComponent
     }
 
     /**
+     * Opens a sidebar row's sections beside it. Sign out opens nothing: it asks you to confirm, as its button does.
+     */
+    public function selectSection(string $section): void
+    {
+        $chosen = AccountSection::tryFrom($section);
+
+        if ($chosen === null) {
+            return;
+        }
+
+        if (! $chosen->hasPane()) {
+            $this->confirmSignOut();
+
+            return;
+        }
+
+        $this->selectedSection = $chosen->value;
+        $this->sectionChosen = true;
+        $this->navigationRevision++;
+    }
+
+    /**
+     * What the native host reports: whether it shows two columns, or the sidebar's back to your profile. The right
+     * column is one page deep, so it never reports a back of its own.
+     */
+    public function hostChanged(string $event): void
+    {
+        $change = $this->hostReport($event);
+
+        if ($change === null) {
+            return;
+        }
+
+        match ($change['action']) {
+            'layout' => $this->wide = ($change['wide'] ?? false) === true,
+            'dismiss' => $this->back(),
+            default => null,
+        };
+    }
+
+    /**
+     * Back on Account, from a profile opened in the Safety pane for one: the muted and blocked lists there take any
+     * change made on it. Only the screen hears it, so it passes it on, as the workspaces do.
+     */
+    public function onResume(): void
+    {
+        foreach ($this->nativeChildComponents as $child) {
+            $child->onResume();
+        }
+    }
+
+    /**
+     * The sections the screen can show now, in order.
+     *
+     * @return list<AccountSection>
+     */
+    public function availableSections(): array
+    {
+        return AccountSection::available($this->current !== null);
+    }
+
+    /**
+     * Whether the native two-column host draws the screen. Android has no host, so it keeps the long scroll.
+     */
+    public function usesHost(): bool
+    {
+        return System::isIos();
+    }
+
+    /**
+     * While wide, the screen's own bar gives way to the host's, which carry the titles and the way back.
+     */
+    public function navigationOptions(): ?NavBarOptions
+    {
+        return $this->usesHost() && $this->wide ? NavBarOptions::make()->hidden() : null;
+    }
+
+    /**
+     * Keeps the selection on a row the screen can show: the first one when it becomes wide, and again if the one open
+     * goes away, such as your profile failing to load while Features is open. Until you pick a row it stays on the
+     * first, so Profile opens once your profile loads.
+     */
+    private function keepSelectionShown(): void
+    {
+        if (! $this->wide) {
+            return;
+        }
+
+        $available = array_map(fn (AccountSection $section): string => $section->value, $this->availableSections());
+
+        $gone = $this->selectedSection === null || ! in_array($this->selectedSection, $available, true);
+
+        if ($gone || (! $this->sectionChosen && $this->selectedSection !== ($available[0] ?? null))) {
+            $this->selectedSection = $available[0] ?? null;
+            $this->navigationRevision++;
+        }
+    }
+
+    /**
      * Switches pastéis mode, as the web's switch does. The switch, and every
      * screen's commits, take it at once, and devnull is told from the
      * background. Flipped again before devnull answers, it's saved again once
@@ -687,7 +820,7 @@ class ThisDevice extends NativeComponent
     {
         Dialog::alert(
             'Unlink your Apple ID?',
-            'Sign in with Apple stops working for your account until you link it again. Your GitHub sign-in and this phone stay as they are.',
+            'Sign in with Apple stops working for your account until you link it again. Your GitHub sign-in and this device stay as they are.',
             [
                 ['label' => 'Cancel', 'style' => 'cancel'],
                 ['label' => 'Unlink', 'style' => 'destructive'],
@@ -727,6 +860,7 @@ class ThisDevice extends NativeComponent
 
     public function render(): View
     {
+        $this->keepSelectionShown();
         $current = $this->current;
 
         return view('native.this-device', [
@@ -752,6 +886,9 @@ class ThisDevice extends NativeComponent
                 null => 'unknown',
             },
             'terms' => $current === null ? null : self::terms($current),
+            'usesHost' => $this->usesHost(),
+            'sections' => $this->availableSections(),
+            'selected' => AccountSection::tryFrom((string) $this->selectedSection),
         ]);
     }
 

@@ -9,6 +9,7 @@ use App\Devnull\Data\Mention;
 use App\Devnull\Data\Page;
 use App\Devnull\Data\Profile as ProfileData;
 use App\Devnull\Data\User;
+use App\Devnull\DeviceModel;
 use App\Devnull\ErrorCode;
 use App\Devnull\Exceptions\ApiException;
 use App\Devnull\RowCache;
@@ -153,11 +154,18 @@ class Profile extends NativeComponent
      */
     public ?string $unavailable = null;
 
+    /**
+     * Whether the app runs on an iPad, read once when the screen opens. See navigationOptions().
+     */
+    public bool $onIpad = false;
+
     public function mount(): void
     {
         if ($this->username === '') {
             $this->username = $this->me()?->username ?? '';
         }
+
+        $this->onIpad = DeviceModel::isIpad();
 
         if ($this->isMe()) {
             $this->tab = app(ShownTabs::class)->get($this->me()?->id, 'profile', self::Tabs, 'commits');
@@ -181,8 +189,33 @@ class Profile extends NativeComponent
         return '@'.$this->username;
     }
 
+    /**
+     * Your own profile puts Scheduled commits and Starred in the bar, then a ⋯ with Share profile
+     * and Account. On an iPad in portrait the top tab bar leaves too little room for all three,
+     * so iPadOS folds them into its own overflow menu, and Account ends up in a menu inside a
+     * menu. So on an iPad they all go in the one ⋯, which always fits.
+     */
     public function navigationOptions(): ?NavBarOptions
     {
+        if ($this->isMe() && $this->onIpad) {
+            return NavBarOptions::make()->action(
+                NavAction::make('more')
+                    ->icon(ios: Lucide::Ellipsis->ios(), android: Lucide::Ellipsis->android())
+                    ->a11yLabel('More options')
+                    ->items([
+                        NavAction::make('scheduled')
+                            ->label('Scheduled commits')
+                            ->icon(ios: Lucide::CalendarDays->ios(), android: Lucide::CalendarDays->android())
+                            ->press('openScheduledCommits'),
+                        NavAction::make('starred')
+                            ->label('Starred')
+                            ->icon(ios: Lucide::Star->ios(), android: Lucide::Star->android())
+                            ->press('openStarred'),
+                        ...$this->ownMenuItems(),
+                    ]),
+            );
+        }
+
         if ($this->isMe()) {
             return NavBarOptions::make()
                 ->action(
@@ -201,13 +234,7 @@ class Profile extends NativeComponent
                     NavAction::make('more')
                         ->icon(ios: Lucide::Ellipsis->ios(), android: Lucide::Ellipsis->android())
                         ->a11yLabel('More options')
-                        ->items([
-                            $this->shareAction()->label('Share profile'),
-                            NavAction::make('account')
-                                ->label('Account')
-                                ->icon(ios: Lucide::Settings2->ios(), android: Lucide::Settings2->android())
-                                ->press('openAccount'),
-                        ]),
+                        ->items($this->ownMenuItems()),
                 );
         }
 
@@ -217,6 +244,22 @@ class Profile extends NativeComponent
                 ->a11yLabel('More options for @'.$this->username)
                 ->items([$this->shareAction()->label('Share profile'), ...$this->safetyActions()]),
         );
+    }
+
+    /**
+     * Share profile and Account, which end the ⋯ of your own profile.
+     *
+     * @return list<NavAction>
+     */
+    private function ownMenuItems(): array
+    {
+        return [
+            $this->shareAction()->label('Share profile'),
+            NavAction::make('account')
+                ->label('Account')
+                ->icon(ios: Lucide::Settings2->ios(), android: Lucide::Settings2->android())
+                ->press('openAccount'),
+        ];
     }
 
     /**

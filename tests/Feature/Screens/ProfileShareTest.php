@@ -70,6 +70,22 @@ it('puts Scheduled commits and Starred in the nav bar of your own profile, then 
         ->assertNoNavigation();
 });
 
+it('folds Scheduled commits and Starred into the ⋯ of your own profile on an iPad', function () {
+    fakeApi([
+        'GET /api/v1/users/local_dev' => [shareProfileJson('local_dev', 'https://dev-null.sh/@local_dev')],
+        'GET /api/v1/users/local_dev/commits' => [pageJson([])],
+    ]);
+    Native::fakeBridge()->respondTo('Device.GetInfo', ['info' => json_encode(['model' => 'iPad', 'platform' => 'ios'])]);
+
+    $screen = Native::visit('/profile', platform: 'ios');
+    $actions = array_map(fn (array $node): string => $node['props']['id'], findNodes($screen->tree(), fn (array $node): bool => ($node['type'] ?? null) === 'top_bar_action'));
+
+    expect(array_values(array_diff($actions, shareMenuIds($screen) ?? [])))->toBe(['more'])
+        ->and(shareMenuIds($screen))->toBe(['scheduled', 'starred', 'share', 'account']);
+
+    $screen->press('openScheduledCommits')->assertNavigatedTo('/profile/scheduled');
+});
+
 it('shares the profile link devnull sends', function () {
     fakeApi(['GET /api/v1/users/ada' => [shareProfileJson()], 'GET /api/v1/users/ada/commits' => [pageJson([])]]);
 

@@ -311,6 +311,27 @@ function fakeKeychain(?string $seed = null): FakeBridge
 const AppleIdentityToken = 'eyJhbGciOiJSUzI1NiJ9.apple-identity-token.signature';
 
 /**
+ * Someone you mute or block, as devnull lists them.
+ *
+ * @return array<string, mixed>
+ */
+function safetyPersonJson(string $id, string $username, string $name): array
+{
+    return userJson(['id' => $id, 'handle' => $username, 'name' => $name, 'lane' => 2]);
+}
+
+/**
+ * A page of the people you mute or block.
+ *
+ * @param  list<array<string, mixed>>  $people
+ * @return array<string, mixed>
+ */
+function safetyPageJson(array $people, ?string $cursor = null, string $path = 'me/muted'): array
+{
+    return pageJson($people, $cursor, path: "http://devnull.test/api/v1/{$path}");
+}
+
+/**
  * An iPhone with its key in the Keychain, whose Apple sheet opens.
  */
 function appleBridge(): FakeBridge

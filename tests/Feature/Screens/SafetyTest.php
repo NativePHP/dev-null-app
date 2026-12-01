@@ -10,27 +10,6 @@ beforeEach(function () {
     signIn();
 });
 
-/**
- * Someone you mute or block, as devnull lists them.
- *
- * @return array<string, mixed>
- */
-function listedJson(string $id, string $username, string $name): array
-{
-    return userJson(['id' => $id, 'handle' => $username, 'name' => $name, 'lane' => 2]);
-}
-
-/**
- * A page of the people you mute or block.
- *
- * @param  list<array<string, mixed>>  $people
- * @return array<string, mixed>
- */
-function peopleJson(array $people, ?string $cursor = null, string $path = 'me/muted'): array
-{
-    return pageJson($people, $cursor, path: "http://devnull.test/api/v1/{$path}");
-}
-
 function safetyRequests(string $method, string $path): int
 {
     return count(Http::recorded(fn (Request $request): bool => $request->method() === $method && parse_url($request->url(), PHP_URL_PATH) === "/api/v1/{$path}"));
@@ -38,8 +17,8 @@ function safetyRequests(string $method, string $path): int
 
 it("lists the people you mute and block in the web's words, beneath the Profile tab", function () {
     fakeApi([
-        'GET /api/v1/me/muted' => [peopleJson([listedJson('u2', 'ada', 'Ada Lovelace'), listedJson('u3', 'grace', 'Grace Hopper')])],
-        'GET /api/v1/me/blocked' => [peopleJson([listedJson('u4', 'mallory', 'Mallory')], path: 'me/blocked')],
+        'GET /api/v1/me/muted' => [safetyPageJson([safetyPersonJson('u2', 'ada', 'Ada Lovelace'), safetyPersonJson('u3', 'grace', 'Grace Hopper')])],
+        'GET /api/v1/me/blocked' => [safetyPageJson([safetyPersonJson('u4', 'mallory', 'Mallory')], path: 'me/blocked')],
     ]);
 
     $screen = Native::visit('/profile/safety', platform: 'ios')
@@ -62,7 +41,7 @@ it("lists the people you mute and block in the web's words, beneath the Profile 
 });
 
 it("says so in the web's words when you mute or block no one", function () {
-    fakeApi(['GET /api/v1/me/muted' => [peopleJson([])], 'GET /api/v1/me/blocked' => [peopleJson([], path: 'me/blocked')]]);
+    fakeApi(['GET /api/v1/me/muted' => [safetyPageJson([])], 'GET /api/v1/me/blocked' => [safetyPageJson([], path: 'me/blocked')]]);
 
     $screen = Native::visit('/profile/safety')
         ->assertSee("You haven't muted anyone.")
@@ -75,8 +54,8 @@ it("says so in the web's words when you mute or block no one", function () {
 it('shows skeleton rows until devnull answers, with nothing kept', function () {
     holdRefreshes();
     serveApi([
-        'GET /api/v1/me/muted' => [peopleJson([listedJson('u2', 'ada', 'Ada Lovelace')])],
-        'GET /api/v1/me/blocked' => [peopleJson([], path: 'me/blocked')],
+        'GET /api/v1/me/muted' => [safetyPageJson([safetyPersonJson('u2', 'ada', 'Ada Lovelace')])],
+        'GET /api/v1/me/blocked' => [safetyPageJson([], path: 'me/blocked')],
     ]);
 
     $screen = Native::visit('/profile/safety')->assertDontSee('Ada Lovelace')->assertDontSee("You haven't");
@@ -94,11 +73,11 @@ it('shows skeleton rows until devnull answers, with nothing kept', function () {
 
 it('shows the lists as they were last time at once, then takes what devnull says behind them', function () {
     holdRefreshes();
-    keep('me/muted', peopleJson([listedJson('u2', 'ada', 'Ada Lovelace')]));
-    keep('me/blocked', peopleJson([listedJson('u4', 'mallory', 'Mallory')], path: 'me/blocked'));
+    keep('me/muted', safetyPageJson([safetyPersonJson('u2', 'ada', 'Ada Lovelace')]));
+    keep('me/blocked', safetyPageJson([safetyPersonJson('u4', 'mallory', 'Mallory')], path: 'me/blocked'));
     serveApi([
-        'GET /api/v1/me/muted' => [peopleJson([listedJson('u3', 'grace', 'Grace Hopper')])],
-        'GET /api/v1/me/blocked' => [peopleJson([], path: 'me/blocked')],
+        'GET /api/v1/me/muted' => [safetyPageJson([safetyPersonJson('u3', 'grace', 'Grace Hopper')])],
+        'GET /api/v1/me/blocked' => [safetyPageJson([], path: 'me/blocked')],
     ]);
 
     $screen = Native::visit('/profile/safety')->assertSee('Ada Lovelace')->assertSee('Mallory');
@@ -114,8 +93,8 @@ it('shows the lists as they were last time at once, then takes what devnull says
 });
 
 it('says quietly that it could not refresh, and keeps showing the kept lists', function () {
-    keep('me/muted', peopleJson([listedJson('u2', 'ada', 'Ada Lovelace')]));
-    keep('me/blocked', peopleJson([], path: 'me/blocked'));
+    keep('me/muted', safetyPageJson([safetyPersonJson('u2', 'ada', 'Ada Lovelace')]));
+    keep('me/blocked', safetyPageJson([], path: 'me/blocked'));
     fakeOffline();
 
     Native::visit('/profile/safety')
@@ -135,9 +114,9 @@ it("prints the error when there's nothing kept to show", function () {
 it('unmutes straight away, as the web does, and they leave the list and their kept profile', function () {
     keep('users/ada', ['data' => userWithCountsJson(['id' => 'u2', 'handle' => 'ada']), 'is_muting' => true]);
     serveApi([
-        'GET /api/v1/me/muted' => [peopleJson([listedJson('u2', 'ada', 'Ada Lovelace'), listedJson('u3', 'grace', 'Grace Hopper')])],
-        'GET /api/v1/me/blocked' => [peopleJson([], path: 'me/blocked')],
-        'DELETE /api/v1/users/ada/mute' => [['data' => listedJson('u2', 'ada', 'Ada Lovelace'), 'is_muting' => false]],
+        'GET /api/v1/me/muted' => [safetyPageJson([safetyPersonJson('u2', 'ada', 'Ada Lovelace'), safetyPersonJson('u3', 'grace', 'Grace Hopper')])],
+        'GET /api/v1/me/blocked' => [safetyPageJson([], path: 'me/blocked')],
+        'DELETE /api/v1/users/ada/mute' => [['data' => safetyPersonJson('u2', 'ada', 'Ada Lovelace'), 'is_muting' => false]],
     ]);
 
     Native::visit('/profile/safety')
@@ -153,9 +132,9 @@ it('unmutes straight away, as the web does, and they leave the list and their ke
 
 it('unblocks straight away, and they leave the list', function () {
     serveApi([
-        'GET /api/v1/me/muted' => [peopleJson([])],
-        'GET /api/v1/me/blocked' => [peopleJson([listedJson('u4', 'mallory', 'Mallory')], path: 'me/blocked')],
-        'DELETE /api/v1/users/mallory/block' => [['data' => listedJson('u4', 'mallory', 'Mallory'), 'is_blocking' => false]],
+        'GET /api/v1/me/muted' => [safetyPageJson([])],
+        'GET /api/v1/me/blocked' => [safetyPageJson([safetyPersonJson('u4', 'mallory', 'Mallory')], path: 'me/blocked')],
+        'DELETE /api/v1/users/mallory/block' => [['data' => safetyPersonJson('u4', 'mallory', 'Mallory'), 'is_blocking' => false]],
     ]);
 
     Native::visit('/profile/safety')
@@ -169,8 +148,8 @@ it('unblocks straight away, and they leave the list', function () {
 
 it('puts them back, and says why, when devnull says no', function (string $route, string $button, string $name) {
     serveApi([
-        'GET /api/v1/me/muted' => [peopleJson([listedJson('u2', 'ada', 'Ada Lovelace')])],
-        'GET /api/v1/me/blocked' => [peopleJson([listedJson('u4', 'mallory', 'Mallory')], path: 'me/blocked')],
+        'GET /api/v1/me/muted' => [safetyPageJson([safetyPersonJson('u2', 'ada', 'Ada Lovelace')])],
+        'GET /api/v1/me/blocked' => [safetyPageJson([safetyPersonJson('u4', 'mallory', 'Mallory')], path: 'me/blocked')],
         $route => [['message' => 'Too Many Attempts.', 'code' => 'rate_limited'], 429],
     ]);
 
@@ -184,7 +163,7 @@ it('puts them back, and says why, when devnull says no', function (string $route
 ]);
 
 it('ignores Unmute for someone it no longer lists', function () {
-    fakeApi(['GET /api/v1/me/muted' => [peopleJson([])], 'GET /api/v1/me/blocked' => [peopleJson([], path: 'me/blocked')]]);
+    fakeApi(['GET /api/v1/me/muted' => [safetyPageJson([])], 'GET /api/v1/me/blocked' => [safetyPageJson([], path: 'me/blocked')]]);
 
     Native::visit('/profile/safety')->call('unmute', 'ada');
 
@@ -197,9 +176,9 @@ it('shows more of a list under the people showing', function () {
         parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
 
         return match (true) {
-            $path === '/api/v1/me/muted' && ($query['cursor'] ?? null) === 'page2' => Http::response(peopleJson([listedJson('u3', 'grace', 'Grace Hopper')])),
-            $path === '/api/v1/me/muted' => Http::response(peopleJson([listedJson('u2', 'ada', 'Ada Lovelace')], 'page2')),
-            default => Http::response(peopleJson([], path: 'me/blocked')),
+            $path === '/api/v1/me/muted' && ($query['cursor'] ?? null) === 'page2' => Http::response(safetyPageJson([safetyPersonJson('u3', 'grace', 'Grace Hopper')])),
+            $path === '/api/v1/me/muted' => Http::response(safetyPageJson([safetyPersonJson('u2', 'ada', 'Ada Lovelace')], 'page2')),
+            default => Http::response(safetyPageJson([], path: 'me/blocked')),
         };
     });
 
@@ -223,8 +202,8 @@ it('shows more of a list under the people showing', function () {
 
 it('opens their profile beneath the tab it was opened in', function () {
     fakeApi([
-        'GET /api/v1/me/muted' => [peopleJson([listedJson('u2', 'ada', 'Ada Lovelace')])],
-        'GET /api/v1/me/blocked' => [peopleJson([], path: 'me/blocked')],
+        'GET /api/v1/me/muted' => [safetyPageJson([safetyPersonJson('u2', 'ada', 'Ada Lovelace')])],
+        'GET /api/v1/me/blocked' => [safetyPageJson([], path: 'me/blocked')],
     ]);
 
     Native::visit('/profile/safety')->tap('Ada Lovelace')->assertNavigatedTo('/profile/users/ada');
@@ -233,14 +212,14 @@ it('opens their profile beneath the tab it was opened in', function () {
 
 it('comes back from a profile showing the mute made there', function () {
     holdRefreshes();
-    keep('me/muted', peopleJson([]));
-    keep('me/blocked', peopleJson([listedJson('u2', 'ada', 'Ada Lovelace')], path: 'me/blocked'));
+    keep('me/muted', safetyPageJson([]));
+    keep('me/blocked', safetyPageJson([safetyPersonJson('u2', 'ada', 'Ada Lovelace')], path: 'me/blocked'));
     keep('users/grace', [
         'data' => userWithCountsJson(['id' => 'u3', 'handle' => 'grace', 'name' => 'Grace Hopper']),
         'is_following' => false,
         'is_muting' => false,
     ]);
-    serveApi(['POST /api/v1/users/grace/mute' => [['data' => listedJson('u3', 'grace', 'Grace Hopper'), 'is_muting' => true]]]);
+    serveApi(['POST /api/v1/users/grace/mute' => [['data' => safetyPersonJson('u3', 'grace', 'Grace Hopper'), 'is_muting' => true]]]);
 
     $safety = Native::visit('/profile/safety')->assertSee("You haven't muted anyone.");
 

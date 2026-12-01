@@ -44,7 +44,7 @@ it('sends you to the phone\'s Settings once notifications were turned off there'
 
     Native::visit('/profile/device')
         ->assertSee('Turn on in Settings')
-        ->assertSee('Notifications are off for devnull on this phone.')
+        ->assertSee('Notifications are off for devnull on this device.')
         ->assertDontSee('Notifications are on')
         ->tap('open-push-settings');
 

@@ -30,7 +30,7 @@ trait LeavesDevnull
     {
         Dialog::alert(
             'Sign out?',
-            'This deletes the key from this phone. The phone stays listed on dev-null.sh until you remove it there, and signing in again makes a new key.',
+            'This deletes the key from this device. The device stays listed on dev-null.sh until you remove it there, and signing in again makes a new key.',
             [
                 ['label' => 'Cancel', 'style' => 'cancel'],
                 ['label' => 'Sign out', 'style' => 'destructive'],

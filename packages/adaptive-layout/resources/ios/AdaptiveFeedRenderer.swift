@@ -363,12 +363,29 @@ private final class AdaptiveNavigationBar: UINavigationBar {
     }
 }
 
+/// Lets a pushed host's screen be swiped back while its bar is hidden, as
+/// long as there is a screen to go back to.
+private final class AdaptiveBackSwipe: NSObject, UIGestureRecognizerDelegate {
+    weak var navigation: UINavigationController?
+
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        (navigation?.viewControllers.count ?? 0) > 1 && navigation?.transitionCoordinator == nil
+    }
+}
+
 private final class AdaptiveWorkspaceController: UIViewController, UINavigationControllerDelegate {
     private let primary = UINavigationController(navigationBarClass: AdaptiveNavigationBar.self, toolbarClass: nil)
     private let secondary = UINavigationController(navigationBarClass: AdaptiveNavigationBar.self, toolbarClass: nil)
     private let divider = UIView()
     private var pages: [Int: AdaptivePageController] = [:]
     private var placeholder: AdaptivePageController?
+    /// What the host shows on one column instead of the primary column and its details, when PHP sends one.
+    private var collapsed: AdaptivePageController?
+    /// Whether PHP has been told the last mode applied, so it hears each change once.
+    private var reportedWide: Bool?
+    /// The back swipe's delegate while a pushed host is wide, and the one it stood in for.
+    private let backSwipe = AdaptiveBackSwipe()
+    private weak var replacedSwipeDelegate: UIGestureRecognizerDelegate?
     private var appliedFoldGap: CGRect?
     private var latest: NativeUINode?
     private var inherited: EnvironmentValues?
@@ -449,6 +466,9 @@ private final class AdaptiveWorkspaceController: UIViewController, UINavigationC
         if let placeholderNode = node.children.first(where: { $0.type == "adaptive_placeholder" }) {
             placeholder?.update(placeholderNode, detail: false, environment: environment)
         }
+        if let collapsedNode = node.children.first(where: { $0.type == "adaptive_collapsed" }) {
+            collapsed?.update(collapsedNode, detail: false, environment: environment)
+        }
         reconcile()
     }
 
@@ -459,6 +479,7 @@ private final class AdaptiveWorkspaceController: UIViewController, UINavigationC
         }
         reconcile()
         layoutColumns()
+        updateBackSwipe()
         updateBottomBarClearance()
         updateHorizontalInsets()
     }
@@ -530,8 +551,14 @@ private final class AdaptiveWorkspaceController: UIViewController, UINavigationC
             primary.view.frame = bounds
             return
         }
-        let fold = foldGap(in: bounds)
+        var fold = foldGap(in: bounds)
         appliedFoldGap = fold
+        // A sidebar width only applies with no fold across the split: the Duo
+        // always parts at its hinge.
+        let sidebar = CGFloat(latest?.props.getFloat("primary_width") ?? 0)
+        if sidebar > 0, !hasFold(in: bounds), sidebar < bounds.width {
+            fold = CGRect(x: bounds.minX + sidebar, y: bounds.minY, width: 0, height: bounds.height)
+        }
         primary.view.frame = CGRect(x: bounds.minX, y: bounds.minY, width: max(0, fold.minX - bounds.minX), height: bounds.height)
         secondary.view.frame = CGRect(x: fold.maxX, y: bounds.minY, width: max(0, bounds.maxX - fold.maxX), height: bounds.height)
         let hairline = 1 / max(1, view.traitCollection.displayScale)
@@ -543,6 +570,21 @@ private final class AdaptiveWorkspaceController: UIViewController, UINavigationC
         view.setNeedsLayout()
     }
 
+    /// Whether a fold runs down the window, so the columns must part on it.
+    private func hasFold(in bounds: CGRect) -> Bool {
+        guard #available(iOS 27.1, *) else { return false }
+        return division(in: bounds) != nil
+    }
+
+    /// The fold running down the window, if it has one: the division region
+    /// nearest its middle, active or not.
+    @available(iOS 27.1, *)
+    private func division(in bounds: CGRect) -> UIView.ReservedRegion? {
+        view.reservedRegions(kind: .division, options: .includeInactive)
+            .filter { $0.frame.height > $0.frame.width && $0.frame.minX > bounds.minX && $0.frame.maxX < bounds.maxX }
+            .min(by: { abs($0.frame.midX - bounds.midX) < abs($1.frame.midX - bounds.midX) })
+    }
+
     /// Where the columns part: the fold, for an even split around the hinge.
     /// Flat, they meet on it. Partly folded, its division region is active
     /// and they stop at its margins, keeping controls out of the crease.
@@ -551,12 +593,7 @@ private final class AdaptiveWorkspaceController: UIViewController, UINavigationC
     /// applies the same rule; keep the two alike.
     private func foldGap(in bounds: CGRect) -> CGRect {
         let middle = CGRect(x: bounds.minX + (bounds.width / 2).rounded(), y: bounds.minY, width: 0, height: bounds.height)
-        guard #available(iOS 27.1, *) else { return middle }
-        let divisions = view.reservedRegions(kind: .division, options: .includeInactive)
-            .filter { $0.frame.height > $0.frame.width && $0.frame.minX > bounds.minX && $0.frame.maxX < bounds.maxX }
-        guard let division = divisions.min(by: { abs($0.frame.midX - bounds.midX) < abs($1.frame.midX - bounds.midX) }) else {
-            return middle
-        }
+        guard #available(iOS 27.1, *), let division = division(in: bounds) else { return middle }
         return division.isActive ? division.frame : CGRect(x: division.frame.midX, y: bounds.minY, width: 0, height: bounds.height)
     }
 
@@ -564,7 +601,7 @@ private final class AdaptiveWorkspaceController: UIViewController, UINavigationC
         guard !reconciling, !applying, !transitioning,
               primary.transitionCoordinator == nil, secondary.transitionCoordinator == nil,
               let latest, let inherited, view.bounds.width > 0, view.bounds.height > 0,
-              let feed = latest.children.first(where: { $0.type != "adaptive_detail" && $0.type != "adaptive_placeholder" }) else { return }
+              let feed = latest.children.first(where: { !["adaptive_detail", "adaptive_placeholder", "adaptive_collapsed"].contains($0.type) }) else { return }
         // Regular width alone would split the inner display in portrait into
         // two skinny columns. Like Apple's arrangements, also weigh the aspect
         // ratio: only a window wider than it is tall gets two columns. The
@@ -572,8 +609,12 @@ private final class AdaptiveWorkspaceController: UIViewController, UINavigationC
         // A workspace with nothing to open beside its primary column (Remotes
         // while it's off) asks to keep one column.
         let window = view.window?.bounds ?? view.bounds
+        // The pad-or-landscape rule also splits an iPad in portrait, as iPad
+        // Settings does, but still not the Duo's inner display.
+        let padSplits = latest.props.getString("split_rule", default: "landscape") == "pad-or-landscape"
+            && traitCollection.userInterfaceIdiom == .pad
         let wantsWide = latest.props.getBool("split", default: true)
-            && traitCollection.horizontalSizeClass == .regular && window.width > window.height
+            && traitCollection.horizontalSizeClass == .regular && (window.width > window.height || padSplits)
         // Root-view assignment can schedule another UIKit layout. A bounds-only
         // layout in the same mode must not assign all hosting roots again.
         guard appliedRevision != revision || wide != wantsWide else { return }
@@ -617,10 +658,18 @@ private final class AdaptiveWorkspaceController: UIViewController, UINavigationC
         if let placeholderNode = latest.children.first(where: { $0.type == "adaptive_placeholder" }), placeholder == nil {
             placeholder = AdaptivePageController(node: placeholderNode, detail: false, environment: inherited)
         }
+        let collapsedNode = latest.children.first(where: { $0.type == "adaptive_collapsed" })
+        if let collapsedNode, collapsed == nil {
+            collapsed = AdaptivePageController(node: collapsedNode, detail: false, environment: inherited)
+        }
+        if collapsedNode == nil { collapsed = nil }
         guard let feedPage = pages[feed.id] else { return }
         let detailPages: [UIViewController] = activeDetails.compactMap { pages[$0.id] }
         let emptyDetail: [UIViewController] = placeholder.map { [$0] } ?? []
-        let primaryStack: [UIViewController] = wantsWide ? [feedPage] : [feedPage] + detailPages
+        // On one column a collapsed view, when PHP sends one, stands alone in
+        // place of the primary column and its details.
+        let collapsedStack: [UIViewController]? = wantsWide ? nil : collapsed.map { [$0] }
+        let primaryStack: [UIViewController] = wantsWide ? [feedPage] : (collapsedStack ?? [feedPage] + detailPages)
         let secondaryStack: [UIViewController] = wantsWide ? (detailPages.isEmpty ? emptyDetail : detailPages) : []
 
         // One column on screen that only gains or loses levels at the top is a
@@ -664,11 +713,19 @@ private final class AdaptiveWorkspaceController: UIViewController, UINavigationC
             for page in pages.values { page.navigationItem.titleView = nil }
         }
         configureBars(feed: feed, details: details, environment: inherited)
+        // The collapsed view sits under the screen's own bar, so the host
+        // draws none over it.
+        primary.setNavigationBarHidden(collapsedStack != nil, animated: false)
         primary.view.layoutIfNeeded()
         secondary.view.layoutIfNeeded()
         updateHorizontalInsets()
         applying = false
         updateTabBar(top: primary.topViewController)
+        if reportedWide != wantsWide {
+            reportedWide = wantsWide
+            send("layout", extra: ["wide": wantsWide])
+        }
+        updateBackSwipe()
         let validIDs = Set([feed.id] + currentHistory)
         pages = pages.filter { validIDs.contains($0.key) }
 
@@ -753,6 +810,9 @@ private final class AdaptiveWorkspaceController: UIViewController, UINavigationC
         }
         feedPage.navigationItem.titleView = titleImage(for: primaryBar, environment: environment)
             ?? titleView(for: primaryBar, on: feedPage, tokens: tokens)
+        feedPage.navigationItem.leftBarButtonItem = wide == true && primaryBar?.props.getBool("back") == true
+            ? backButton()
+            : nil
         let actionsOnDetail = feedActionsOnDetail
         placedFeedActionsOnDetail = actionsOnDetail
         setRightItems(actionsOnDetail ? [] : feedActions(for: feedPage), on: feedPage)
@@ -981,7 +1041,62 @@ private final class AdaptiveWorkspaceController: UIViewController, UINavigationC
         NativeElementBridge.sendLongPressEvent(titleLongPress.callback, nodeId: titleLongPress.node)
     }
 
-    private func send(_ action: String, depth: Int? = nil) {
+    /// The chevron a pushed host's primary bar shows, in place of the bar of
+    /// the screen it hides. PHP takes it back a screen.
+    private func backButton() -> UIBarButtonItem {
+        let item = UIBarButtonItem(image: UIImage(systemName: "chevron.backward"), primaryAction: UIAction { [weak self] _ in
+            self?.send("dismiss")
+        })
+        item.accessibilityLabel = "Back"
+        return item
+    }
+
+    /// The screen's bar is hidden while a pushed host is wide, which also
+    /// turns off its edge swipe back. Turn the swipe back on then, so the
+    /// host goes back as any pushed screen does.
+    private func updateBackSwipe() {
+        guard let outer = navigationController, outer !== primary, outer !== secondary,
+              let swipe = outer.interactivePopGestureRecognizer else { return }
+        let feedBar = latest?.children
+            .first(where: { !["adaptive_detail", "adaptive_placeholder", "adaptive_collapsed"].contains($0.type) })?
+            .children.first(where: { $0.type == "adaptive_bar" })
+        let wants = wide == true && feedBar?.props.getBool("back") == true && outer.viewControllers.count > 1
+        if wants {
+            // UIKit and SwiftUI stop the swipe through its delegate while the
+            // screen's bar is hidden, so stand in for that delegate, and set
+            // it again whenever they have put their own back.
+            if swipe.delegate !== backSwipe {
+                if !(swipe.delegate is AdaptiveBackSwipe) { replacedSwipeDelegate = swipe.delegate }
+                backSwipe.navigation = outer
+                swipe.delegate = backSwipe
+            }
+            swipe.isEnabled = true
+        } else {
+            restoreBackSwipe()
+        }
+    }
+
+    /// Hands the swipe back to the delegate it had before.
+    private func restoreBackSwipe() {
+        guard let swipe = navigationController?.interactivePopGestureRecognizer, swipe.delegate === backSwipe else { return }
+        swipe.delegate = replacedSwipeDelegate
+        replacedSwipeDelegate = nil
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        restoreBackSwipe()
+    }
+
+    /// Takes the swipe again when the host comes back into view, as after a
+    /// swipe back that was let go of halfway, or a switch to another tab and
+    /// back. Neither always lays the view out again, so nothing else would.
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        updateBackSwipe()
+    }
+
+    private func send(_ action: String, depth: Int? = nil, extra: [String: Any] = [:]) {
         guard let latest else { return }
         let callback = latest.props.getCallbackId("on_change")
         guard callback != 0 else { return }
@@ -996,6 +1111,7 @@ private final class AdaptiveWorkspaceController: UIViewController, UINavigationC
             "expected_node_ids": history,
         ]
         if let depth { payload["depth"] = depth }
+        payload.merge(extra) { _, new in new }
         guard let bytes = try? JSONSerialization.data(withJSONObject: payload),
               let text = String(data: bytes, encoding: .utf8) else { return }
         NativeElementBridge.sendTextChangeEvent(callback, nodeId: latest.id, text: text)

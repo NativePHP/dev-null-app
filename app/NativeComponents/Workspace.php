@@ -3,6 +3,7 @@
 namespace App\NativeComponents;
 
 use App\Models\PendingWrite;
+use App\NativeComponents\Concerns\FollowsAdaptiveHost;
 use App\NativeComponents\Concerns\OpensPushedScreen;
 use Native\Mobile\Attributes\On;
 use Native\Mobile\Edge\CallbackRegistry;
@@ -23,6 +24,7 @@ use Native\Mobile\Edge\NativeComponent;
  */
 abstract class Workspace extends NativeComponent
 {
+    use FollowsAdaptiveHost;
     use OpensPushedScreen;
 
     protected bool $forceFullFrames = true;
@@ -195,25 +197,16 @@ abstract class Workspace extends NativeComponent
      */
     public function hostChanged(string $event): void
     {
-        $change = json_decode($event, true);
+        $change = $this->hostReport($event);
 
-        if (! is_array($change) || ($change['action'] ?? null) !== 'back') {
+        if ($change === null || $change['action'] !== 'back') {
             return;
         }
 
         $identities = array_map(fn (array $conversation): string => 'conversation-'.$conversation['slot'], $this->conversations);
-        $expected = $change['expected_history'] ?? null;
+        $depth = $this->backDepthFrom($change, $identities, $this->navigationRevision);
 
-        if (! is_array($expected)
-            || ($change['expected_revision'] ?? null) !== $this->navigationRevision
-            || ($change['expected_depth'] ?? null) !== count($expected)
-            || array_slice($expected, 0, count($identities)) !== $identities) {
-            return;
-        }
-
-        $depth = $change['depth'] ?? count($this->conversations) - 1;
-
-        if (is_int($depth) && $depth >= 0 && $depth < count($this->conversations)) {
+        if ($depth !== null) {
             $this->conversations = array_slice($this->conversations, 0, $depth);
             $this->foregroundPane()?->onResume();
         }
