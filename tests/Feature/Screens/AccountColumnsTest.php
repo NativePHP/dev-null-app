@@ -182,3 +182,14 @@ it('brings the Safety pane up to date when you come back to Account', function (
 
     $screen->call('onResume')->assertSee('Grace Hopper')->assertDontSee('Ada Lovelace');
 });
+
+it('opens in two columns on an iPad before the host reports', function () {
+    Native::fakeBridge()->respondTo('Device.GetInfo', ['info' => json_encode(['model' => 'iPad', 'platform' => 'ios'])]);
+
+    $screen = visitAccount();
+
+    $screen->assertSet('wide', true)->assertSet('selectedSection', 'profile');
+
+    expect(accountPanes($screen))->toBe(['section-profile'])
+        ->and($screen->instance()->navigationOptions()?->hidden)->toBeTrue();
+});

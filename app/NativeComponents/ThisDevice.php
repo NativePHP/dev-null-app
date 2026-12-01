@@ -9,6 +9,7 @@ use App\Devnull\Client;
 use App\Devnull\Data\CurrentUser;
 use App\Devnull\Data\Remotes;
 use App\Devnull\DeviceKey;
+use App\Devnull\DeviceModel;
 use App\Devnull\Display;
 use App\Devnull\Exceptions\KeychainUnavailable;
 use App\Devnull\Hsl;
@@ -217,7 +218,8 @@ class ThisDevice extends NativeComponent
     public bool $pushOn = false;
 
     /**
-     * Whether the native host shows two columns. Only its own report sets this.
+     * Whether the native host shows two columns. Its own report sets this. An iPad starts wide, as its host nearly
+     * always is, so the first frame isn't the long scroll; the host's first report puts it right if not.
      */
     public bool $wide = false;
 
@@ -234,6 +236,8 @@ class ThisDevice extends NativeComponent
 
     public function mount(): void
     {
+        $this->wide = $this->usesHost() && DeviceModel::isIpad();
+
         if (($kept = $this->cached('me')) !== null) {
             $this->showMe($kept);
             $this->appleLinked = CurrentUser::fromArray($kept)->appleLinked;

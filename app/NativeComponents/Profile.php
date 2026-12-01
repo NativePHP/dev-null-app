@@ -9,6 +9,7 @@ use App\Devnull\Data\Mention;
 use App\Devnull\Data\Page;
 use App\Devnull\Data\Profile as ProfileData;
 use App\Devnull\Data\User;
+use App\Devnull\DeviceModel;
 use App\Devnull\ErrorCode;
 use App\Devnull\Exceptions\ApiException;
 use App\Devnull\RowCache;
@@ -35,7 +36,6 @@ use Native\Mobile\Edge\Layouts\Builders\NavBarOptions;
 use Native\Mobile\Edge\NativeComponent;
 use Native\Mobile\Events\Alert\ButtonPressed;
 use Native\Mobile\Facades\Browser;
-use Native\Mobile\Facades\Device;
 use Native\Mobile\Facades\Dialog;
 use Native\Mobile\Facades\Share;
 
@@ -165,8 +165,7 @@ class Profile extends NativeComponent
             $this->username = $this->me()?->username ?? '';
         }
 
-        $info = json_decode((string) Device::getInfo(), true);
-        $this->onIpad = is_array($info) && ($info['model'] ?? null) === 'iPad';
+        $this->onIpad = DeviceModel::isIpad();
 
         if ($this->isMe()) {
             $this->tab = app(ShownTabs::class)->get($this->me()?->id, 'profile', self::Tabs, 'commits');
