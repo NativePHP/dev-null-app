@@ -229,6 +229,12 @@ class ThisDevice extends NativeComponent
     public ?string $selectedSection = null;
 
     /**
+     * Whether you picked the open section from the sidebar. Until you do, the first row stays open, so Account
+     * moves to Profile once your profile loads.
+     */
+    public bool $sectionChosen = false;
+
+    /**
      * Goes up with each change of the right-hand column's history PHP makes, so the host's reports about an older
      * one are dropped.
      */
@@ -527,6 +533,7 @@ class ThisDevice extends NativeComponent
         }
 
         $this->selectedSection = $chosen->value;
+        $this->sectionChosen = true;
         $this->navigationRevision++;
     }
 
@@ -588,7 +595,8 @@ class ThisDevice extends NativeComponent
 
     /**
      * Keeps the selection on a row the screen can show: the first one when it becomes wide, and again if the one open
-     * goes away, such as your profile failing to load while Features is open.
+     * goes away, such as your profile failing to load while Features is open. Until you pick a row it stays on the
+     * first, so Profile opens once your profile loads.
      */
     private function keepSelectionShown(): void
     {
@@ -598,7 +606,9 @@ class ThisDevice extends NativeComponent
 
         $available = array_map(fn (AccountSection $section): string => $section->value, $this->availableSections());
 
-        if ($this->selectedSection === null || ! in_array($this->selectedSection, $available, true)) {
+        $gone = $this->selectedSection === null || ! in_array($this->selectedSection, $available, true);
+
+        if ($gone || (! $this->sectionChosen && $this->selectedSection !== ($available[0] ?? null))) {
             $this->selectedSection = $available[0] ?? null;
             $this->navigationRevision++;
         }

@@ -193,3 +193,19 @@ it('opens in two columns on an iPad before the host reports', function () {
     expect(accountPanes($screen))->toBe(['section-profile'])
         ->and($screen->instance()->navigationOptions()?->hidden)->toBeTrue();
 });
+
+it('moves to Profile once your profile loads, unless you chose another section', function (?string $chosen, string $shown) {
+    $screen = visitAccount();
+    $profile = $screen->instance()->current;
+
+    $screen = reportLayout($screen->set('current', null), true)->assertSet('selectedSection', 'notifications');
+
+    if ($chosen !== null) {
+        $screen->tap("section-{$chosen}");
+    }
+
+    $screen->set('current', $profile)->assertSet('selectedSection', $shown);
+})->with([
+    'nothing chosen' => [null, 'profile'],
+    'Devices chosen' => ['devices', 'devices'],
+]);
