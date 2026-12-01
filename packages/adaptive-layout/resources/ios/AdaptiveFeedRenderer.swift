@@ -1088,6 +1088,14 @@ private final class AdaptiveWorkspaceController: UIViewController, UINavigationC
         restoreBackSwipe()
     }
 
+    /// Takes the swipe again when the host comes back into view, as after a
+    /// swipe back that was let go of halfway, or a switch to another tab and
+    /// back. Neither always lays the view out again, so nothing else would.
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        updateBackSwipe()
+    }
+
     private func send(_ action: String, depth: Int? = nil, extra: [String: Any] = [:]) {
         guard let latest else { return }
         let callback = latest.props.getCallbackId("on_change")
