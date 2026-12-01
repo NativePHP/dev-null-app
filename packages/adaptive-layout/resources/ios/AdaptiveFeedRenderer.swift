@@ -558,8 +558,17 @@ private final class AdaptiveWorkspaceController: UIViewController, UINavigationC
 
     /// Whether a fold runs down the window, so the columns must part on it.
     private func hasFold(in bounds: CGRect) -> Bool {
-        let middle = CGRect(x: bounds.minX + (bounds.width / 2).rounded(), y: bounds.minY, width: 0, height: bounds.height)
-        return foldGap(in: bounds) != middle
+        guard #available(iOS 27.1, *) else { return false }
+        return division(in: bounds) != nil
+    }
+
+    /// The fold running down the window, if it has one: the division region
+    /// nearest its middle, active or not.
+    @available(iOS 27.1, *)
+    private func division(in bounds: CGRect) -> UIView.ReservedRegion? {
+        view.reservedRegions(kind: .division, options: .includeInactive)
+            .filter { $0.frame.height > $0.frame.width && $0.frame.minX > bounds.minX && $0.frame.maxX < bounds.maxX }
+            .min(by: { abs($0.frame.midX - bounds.midX) < abs($1.frame.midX - bounds.midX) })
     }
 
     /// Where the columns part: the fold, for an even split around the hinge.
@@ -570,12 +579,7 @@ private final class AdaptiveWorkspaceController: UIViewController, UINavigationC
     /// applies the same rule; keep the two alike.
     private func foldGap(in bounds: CGRect) -> CGRect {
         let middle = CGRect(x: bounds.minX + (bounds.width / 2).rounded(), y: bounds.minY, width: 0, height: bounds.height)
-        guard #available(iOS 27.1, *) else { return middle }
-        let divisions = view.reservedRegions(kind: .division, options: .includeInactive)
-            .filter { $0.frame.height > $0.frame.width && $0.frame.minX > bounds.minX && $0.frame.maxX < bounds.maxX }
-        guard let division = divisions.min(by: { abs($0.frame.midX - bounds.midX) < abs($1.frame.midX - bounds.midX) }) else {
-            return middle
-        }
+        guard #available(iOS 27.1, *), let division = division(in: bounds) else { return middle }
         return division.isActive ? division.frame : CGRect(x: division.frame.midX, y: bounds.minY, width: 0, height: bounds.height)
     }
 
