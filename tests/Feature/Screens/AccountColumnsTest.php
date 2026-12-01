@@ -164,3 +164,21 @@ it('leaves Android as the long scroll', function () {
         ->and($screen->instance()->navigationOptions()?->hidden)->not->toBeTrue();
     $screen->assertSee('Pastéis mode');
 });
+
+it('brings the Safety pane up to date when you come back to Account', function () {
+    holdRefreshes();
+    keep('me/muted', safetyPageJson([safetyPersonJson('u2', 'ada', 'Ada Lovelace')]));
+    keep('me/blocked', safetyPageJson([], path: 'me/blocked'));
+    serveApi([
+        'GET /api/v1/me' => [currentUserJson()],
+        'GET /api/v1/me/muted' => [safetyPageJson([safetyPersonJson('u2', 'ada', 'Ada Lovelace')])],
+        'GET /api/v1/me/blocked' => [safetyPageJson([], path: 'me/blocked')],
+    ]);
+
+    $screen = reportLayout(visitAccount(), true)->tap('section-safety')->assertSee('Ada Lovelace');
+
+    // A profile opened from the pane unmutes Ada, which leaves the kept list without her.
+    keep('me/muted', safetyPageJson([safetyPersonJson('u3', 'grace', 'Grace Hopper')]));
+
+    $screen->call('onResume')->assertSee('Grace Hopper')->assertDontSee('Ada Lovelace');
+});

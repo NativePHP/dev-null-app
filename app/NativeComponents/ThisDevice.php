@@ -546,6 +546,17 @@ class ThisDevice extends NativeComponent
     }
 
     /**
+     * Back on Account, from a profile opened in the Safety pane for one: the muted and blocked lists there take any
+     * change made on it. Only the screen hears it, so it passes it on, as the workspaces do.
+     */
+    public function onResume(): void
+    {
+        foreach ($this->nativeChildComponents as $child) {
+            $child->onResume();
+        }
+    }
+
+    /**
      * The sections the screen can show now, in order.
      *
      * @return list<AccountSection>
