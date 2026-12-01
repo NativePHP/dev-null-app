@@ -2,6 +2,7 @@
 
 namespace Devnull\AdaptiveLayout\Elements;
 
+use InvalidArgumentException;
 use Native\Mobile\Edge\CallbackRegistry;
 use Native\Mobile\Edge\Element;
 
@@ -9,7 +10,13 @@ class AdaptiveFeed extends Element
 {
     protected string $type = 'adaptive_feed';
 
-    protected array $componentProps = ['depth' => 0, 'intent_revision' => 0, 'split' => true];
+    /**
+     * The rules a wide window can split by. Landscape splits a regular-width window that is wider than it is tall.
+     * Pad-or-landscape also splits an iPad's in portrait, as iPad Settings does.
+     */
+    public const array SplitRules = ['landscape', 'pad-or-landscape'];
+
+    protected array $componentProps = ['depth' => 0, 'intent_revision' => 0, 'split' => true, 'split_rule' => 'landscape', 'primary_width' => 0.0];
 
     public static function make(): static
     {
@@ -33,6 +40,31 @@ class AdaptiveFeed extends Element
         return $this;
     }
 
+    /**
+     * Which windows get two columns: one of SplitRules.
+     */
+    public function splitRule(string $rule): static
+    {
+        if (! in_array($rule, self::SplitRules, true)) {
+            throw new InvalidArgumentException("Unknown split rule [{$rule}]. Use one of: ".implode(', ', self::SplitRules).'.');
+        }
+
+        $this->componentProps['split_rule'] = $rule;
+
+        return $this;
+    }
+
+    /**
+     * How wide the primary column is when the window splits, in points, like a sidebar. Zero splits it evenly. A
+     * display with a fold always splits at the fold, whatever this says.
+     */
+    public function primaryWidth(float $points): static
+    {
+        $this->componentProps['primary_width'] = max(0.0, $points);
+
+        return $this;
+    }
+
     public function onChange(string $method): static
     {
         $this->componentProps['on_change'] = $method;
@@ -52,6 +84,14 @@ class AdaptiveFeed extends Element
 
         if (array_key_exists('split', $attrs)) {
             $this->split((bool) $attrs['split']);
+        }
+
+        if (isset($attrs['split-rule'])) {
+            $this->splitRule((string) $attrs['split-rule']);
+        }
+
+        if (isset($attrs['primary-width'])) {
+            $this->primaryWidth((float) $attrs['primary-width']);
         }
 
         if (isset($attrs['_change'])) {

@@ -45,6 +45,17 @@ class AdaptiveBar extends Element
     }
 
     /**
+     * A back chevron on the primary column's bar, for a host pushed onto a stack whose own bar it hides. Pressing
+     * it reports dismiss through the host's change callback.
+     */
+    public function back(bool $back = true): static
+    {
+        $this->componentProps['back'] = $back;
+
+        return $this;
+    }
+
+    /**
      * An image from the app's public folder in place of the title, with its dark appearance's own.
      */
     public function titleImage(string $light, ?string $dark = null): static
@@ -87,6 +98,10 @@ class AdaptiveBar extends Element
 
         if (isset($attrs['title-image'])) {
             $this->titleImage((string) $attrs['title-image'], isset($attrs['title-image-dark']) ? (string) $attrs['title-image-dark'] : null);
+        }
+
+        if (array_key_exists('back', $attrs)) {
+            $this->back((bool) $attrs['back']);
         }
 
         if (($attrs['options'] ?? null) instanceof NavBarOptions) {
