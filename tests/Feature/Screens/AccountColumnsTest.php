@@ -209,3 +209,17 @@ it('moves to Profile once your profile loads, unless you chose another section',
     'nothing chosen' => [null, 'profile'],
     'Devices chosen' => ['devices', 'devices'],
 ]);
+
+it('never puts a ref on screen twice when Account and its Safety pane both fail to refresh', function () {
+    holdRefreshes();
+    keep('me', currentUserJson());
+    keep('me/muted', safetyPageJson([safetyPersonJson('u2', 'ada', 'Ada Lovelace')]));
+    keep('me/blocked', safetyPageJson([], path: 'me/blocked'));
+    fakeOffline();
+
+    $screen = finishRefreshes(reportLayout(visitAccount(), true)->tap('section-safety'));
+    $refs = array_map(fn (array $node): string => $node['ref'], findNodes($screen->tree(), fn (array $node): bool => isset($node['ref'])));
+
+    expect(array_count_values($refs)['refresh-failed'] ?? 0)->toBeGreaterThan(0)
+        ->and(array_filter(array_count_values($refs), fn (int $count): bool => $count > 1))->toBe([]);
+});

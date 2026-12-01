@@ -5,8 +5,9 @@
 --}}
 <native:scroll-view class="w-full h-full bg-theme-surface">
     <native:column class="w-full pt-2 pb-10">
-        @include('native.partials.error')
-        @include('native.partials.refresh-failed')
+        {{-- Their own refs, as the Safety pane beside them has its own banners. --}}
+        @include('native.partials.error', ['bannerRef' => 'account-error'])
+        @include('native.partials.refresh-failed', ['bannerRef' => 'account-refresh-failed'])
 
         @foreach ($sections as $section)
             @if ($section->setApart() && ! ($sections[$loop->index - 1] ?? $section)->setApart())
