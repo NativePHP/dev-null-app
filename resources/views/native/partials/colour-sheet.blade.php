@@ -6,8 +6,10 @@
     The sliders send every step, not once the finger rests, so the swatch follows the drag. It's drawn in the colour
     itself rather than a lane's token, so dragging adds nothing to the theme. Only the colour you use becomes a token,
     when the screen behind draws it.
+
+    The sheet is as tall as what's in it. At half the window's height, some devices were hiding the 'Use color' button.
 --}}
-<native:bottom-sheet ref="colour-sheet" :visible="$mixingColour" detents="medium" @dismiss="colourSheetClosed">
+<native:bottom-sheet ref="colour-sheet" :visible="$mixingColour" detents="fit" @dismiss="colourSheetClosed">
     <native:column class="w-full px-5 pt-6 pb-8 gap-5">
         <native:text font="semibold" class="text-lg text-theme-ink">Custom color</native:text>
 
