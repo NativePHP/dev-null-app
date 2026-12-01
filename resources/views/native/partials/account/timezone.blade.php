@@ -9,7 +9,7 @@
 <native:column ref="timezone" class="w-full {{ ($inPane ?? false) ? 'pt-2' : 'pt-10' }}">
     @include('native.partials.settings-heading', [
         'title' => 'Timezone',
-        'description' => "Tap a commit's time on its page to see it in your timezone. On the web, people who hover a time see it in yours as well as theirs. Leave it unset to use this phone's timezone without sharing it. Your local time only shows on your profile if you turn that on below.",
+        'description' => "Tap a commit's time on its page to see it in your timezone. On the web, people who hover a time see it in yours as well as theirs. Leave it unset to use this device's timezone without sharing it. Your local time only shows on your profile if you turn that on below.",
     ])
 
     <native:column class="mx-4 mt-4 rounded-lg border border-theme-hairline bg-theme-surface">
@@ -24,7 +24,7 @@
         @if ($phoneTimezone !== null)
             <native:column class="w-full h-[1] border-b border-theme-hairline" />
             <native:row ref="phone-timezone" class="w-full px-3 py-3 gap-3">
-                <native:text font="mono" class="w-[88] text-[13px] text-theme-ink-muted">this phone</native:text>
+                <native:text font="mono" class="w-[88] text-[13px] text-theme-ink-muted">this device</native:text>
                 <native:text class="flex-1 text-sm text-theme-ink">{{ \App\Devnull\Timezone::offset($phoneTimezone) }} {{ $phoneTimezone }}</native:text>
             </native:row>
         @endif
@@ -41,7 +41,7 @@
     <native:column class="w-full px-4 pt-4 gap-2">
         <native:button ref="choose-timezone" variant="secondary" size="lg" :ios-icon-trailing="Lucide::ChevronRight->ios()" :android-icon-trailing="Lucide::ChevronRight->android()" @press="pickTimezone" class="w-full">Choose timezone</native:button>
         @if ($phoneTimezone !== null && $phoneTimezone !== $chosenTimezone)
-            <native:button ref="use-phone-timezone" variant="ghost" size="lg" @press="usePhoneTimezone" class="w-full">Use {{ $phoneTimezone }} from this phone</native:button>
+            <native:button ref="use-phone-timezone" variant="ghost" size="lg" @press="usePhoneTimezone" class="w-full">Use {{ $phoneTimezone }} from this device</native:button>
         @endif
         @if ($chosenTimezone !== null)
             <native:button ref="unset-timezone" variant="ghost" size="lg" @press="unsetTimezone" class="w-full">Unset</native:button>

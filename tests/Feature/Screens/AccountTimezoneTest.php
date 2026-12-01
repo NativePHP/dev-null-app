@@ -63,9 +63,9 @@ it("has the web's Timezone section after Color, unset until you choose one, with
 
     $screen = Native::visit('/profile/device')
         ->assertSee('Timezone')
-        ->assertSee("Leave it unset to use this phone's timezone without sharing it. Your local time only shows on your profile if you turn that on below.")
+        ->assertSee("Leave it unset to use this device's timezone without sharing it. Your local time only shows on your profile if you turn that on below.")
         ->assertSee('GMT+01:00 Atlantic/Canary')
-        ->assertSee('Use Atlantic/Canary from this phone')
+        ->assertSee('Use Atlantic/Canary from this device')
         ->assertDontSee('Show my local time on my profile');
 
     expect(shownText($screen))->toContain('null')
@@ -101,7 +101,7 @@ it("uses the phone's timezone, saves it, and remembers it for the times the app 
         ->assertSet('savingTimezone', false)
         ->assertSet('timezoneError', null)
         ->assertSet('savedTimezone', 'Atlantic/Canary')
-        ->assertDontSee('Use Atlantic/Canary from this phone');
+        ->assertDontSee('Use Atlantic/Canary from this device');
 
     // The web's form sends whether to show your local time with it, which devnull would otherwise turn off.
     expect(timezoneSaves())->toBe(['{"timezone":"Atlantic/Canary","show_local_time":false}'])

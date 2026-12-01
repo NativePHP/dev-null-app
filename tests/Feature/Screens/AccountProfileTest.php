@@ -54,9 +54,9 @@ it('lays out the sections of the web\'s profile settings, in its order', functio
         ->assertDontSee('Embed your activity graph')
         ->assertDontSee('Export your data');
 
-    $headings = array_values(array_intersect(shownText($screen), ['Profile information', 'Color', 'Apple ID', 'This phone', 'Deletes the key from this phone and signs you out.', 'Delete account']));
+    $headings = array_values(array_intersect(shownText($screen), ['Profile information', 'Color', 'Apple ID', 'This device', 'Deletes the key from this device and signs you out.', 'Delete account']));
 
-    expect($headings)->toBe(['Profile information', 'Color', 'Apple ID', 'This phone', 'Deletes the key from this phone and signs you out.', 'Delete account'])
+    expect($headings)->toBe(['Profile information', 'Color', 'Apple ID', 'This device', 'Deletes the key from this device and signs you out.', 'Delete account'])
         ->and(nodeByRef($screen, 'delete-account')['props'])->toMatchArray(['label' => 'Delete account', 'variant' => 'destructive']);
 });
 

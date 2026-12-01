@@ -43,7 +43,7 @@ it('shows that no Apple ID is linked, with a line on what linking is for and App
 
     $screen = Native::visit('/profile/device', platform: 'ios')
         ->assertSee('apple id')
-        ->assertSee('A quicker way back in on a new phone. The account is still your GitHub one.')
+        ->assertSee('A quicker way back in on a new device. The account is still your GitHub one.')
         ->assertSet('appleLinked', false)
         ->assertDontSee('Unlink Apple ID');
 

@@ -795,7 +795,7 @@ class ThisDevice extends NativeComponent
     {
         Dialog::alert(
             'Unlink your Apple ID?',
-            'Sign in with Apple stops working for your account until you link it again. Your GitHub sign-in and this phone stay as they are.',
+            'Sign in with Apple stops working for your account until you link it again. Your GitHub sign-in and this device stay as they are.',
             [
                 ['label' => 'Cancel', 'style' => 'cancel'],
                 ['label' => 'Unlink', 'style' => 'destructive'],

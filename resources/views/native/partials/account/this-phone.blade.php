@@ -2,8 +2,8 @@
 
 <native:column ref="this-phone" class="w-full {{ ($inPane ?? false) ? 'pt-2' : 'pt-10' }}">
     @include('native.partials.settings-heading', [
-        'title' => 'This phone',
-        'description' => 'Signed in with a key that stays on this phone. dev-null.sh lists it by this fingerprint.',
+        'title' => 'This device',
+        'description' => 'Signed in with a key that stays on this device. dev-null.sh lists it by this fingerprint.',
     ])
 
     {{-- dev-null.sh lists each phone by name and fingerprint, so this is how you tell which one is this phone. --}}

@@ -11,7 +11,7 @@
     </native:column>
 
     <native:column class="w-full px-4 pt-2">
-        <native:text class="text-xs leading-relaxed text-theme-ink-muted">A quicker way back in on a new phone. The account is still your GitHub one.</native:text>
+        <native:text class="text-xs leading-relaxed text-theme-ink-muted">A quicker way back in on a new device. The account is still your GitHub one.</native:text>
     </native:column>
 
     @if ($appleLinked === false)
